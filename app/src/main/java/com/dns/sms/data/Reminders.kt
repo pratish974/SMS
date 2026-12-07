@@ -8,14 +8,14 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
-/** A reminder: parsed from SMS (bills, movies, bus, flights) or added by hand. */
+/** A reminder: parsed from SMS (bills, movies, bus, flights, trains) or added by hand. */
 @Entity(
     tableName = "reminder",
     indices = [Index(value = ["sourceMessageId", "kind"], unique = true), Index("dueAt")],
 )
 data class Reminder(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    /** BILL, MOVIE, BUS, FLIGHT, EVENT or MANUAL. */
+    /** BILL, MOVIE, BUS, FLIGHT, TRAIN, EVENT or MANUAL. */
     val kind: String,
     val title: String,
     val detail: String?,
@@ -24,6 +24,16 @@ data class Reminder(
     val sourceMessageId: Long?,
     val threadId: Long?,
     val dismissed: Boolean = false,
+    /** Travel: booking reference (train PNR); one trip per ref even when several SMS mention it. */
+    val ref: String? = null,
+    /** Travel: train number. */
+    val vehicleNo: String? = null,
+    val fromCode: String? = null,
+    val toCode: String? = null,
+    /** Travel: coach + berth ("S12 44") or waiting-list status ("WL 12"). */
+    val seat: String? = null,
+    /** False when only the date is known; [dueAt] is then the end of that day. */
+    val timeKnown: Boolean = true,
 )
 
 @Dao
@@ -42,6 +52,9 @@ interface ReminderDao {
 
     @Query("SELECT * FROM reminder WHERE sourceMessageId = :messageId AND kind = :kind")
     suspend fun forMessage(messageId: Long, kind: String): Reminder?
+
+    @Query("SELECT * FROM reminder WHERE kind = :kind AND ref = :ref LIMIT 1")
+    suspend fun forRef(kind: String, ref: String): Reminder?
 
     @Upsert
     suspend fun upsert(r: Reminder): Long

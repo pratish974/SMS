@@ -70,7 +70,7 @@ fun PastRemindersScreen(onBack: () -> Unit, vm: RemindersViewModel = hiltViewMod
     SubScreen(stringResource(R.string.past_reminders), onBack) { m ->
         if (past.isEmpty()) CenteredText(stringResource(R.string.no_past_reminders), m)
         else LazyColumn(m.fillMaxSize().padding(12.dp), verticalArrangement = CardSpacing) {
-            items(past, key = { it.id }) { r -> ReminderCard(r, onClick = null, onDismiss = { vm.delete(r) }) }
+            items(past, key = { it.id }) { r -> ReminderCard(r, onClick = null, onDismiss = { vm.delete(r) }, dismissLabel = R.string.delete) }
         }
     }
 }

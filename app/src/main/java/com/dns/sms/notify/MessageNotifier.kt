@@ -63,7 +63,9 @@ class MessageNotifier @Inject constructor(
         if (thread.unread == 0) { cancel(threadId); return }
         // Muted conversation: messages still arrive and count as unread, but no notification.
         if (threadMetas.one(threadId)?.muted == true) { cancel(threadId); return }
-        val incoming = repo.loadMessages(threadId, 50).filter { !it.outgoing }.takeLast(thread.unread.coerceIn(1, 7))
+        // Collapsed, Android shows only the newest message; expanded shows these (the newest two).
+        // Older unread messages are counted in the header instead of listed.
+        val incoming = repo.loadMessages(threadId, 50).filter { !it.outgoing }.takeLast(thread.unread.coerceIn(1, SHOWN_MESSAGES))
         val latest = incoming.lastOrNull() ?: return
 
         val otp = OtpDetector.extract(latest.body)
@@ -73,7 +75,7 @@ class MessageNotifier @Inject constructor(
             category(thread) == Category.PROMOTIONS && !settings.notifyPromotional.value -> cancel(threadId)
             !settings.notifyDefault.value -> cancel(threadId)
             txn != null -> postTransaction(thread, latest, txn)
-            else -> postConversation(thread, incoming)
+            else -> postConversation(thread, incoming, thread.unread)
         }
     }
 
@@ -83,7 +85,7 @@ class MessageNotifier @Inject constructor(
         return FolderResolver.threadCategory(t.id, t.addresses, t.snippet, overrideMap, contacts::isSavedContact)
     }
 
-    private fun postConversation(thread: ConversationThread, incoming: List<Message>) {
+    private fun postConversation(thread: ConversationThread, incoming: List<Message>, unread: Int) {
         val me = Person.Builder().setName(ctx.getString(R.string.you)).build()
         val style = NotificationCompat.MessagingStyle(me)
             .setConversationTitle(if (thread.isGroup) thread.title else null)
@@ -98,6 +100,9 @@ class MessageNotifier @Inject constructor(
         val n = NotificationCompat.Builder(ctx, CHANNEL_MESSAGES)
             .setSmallIcon(R.drawable.ic_notification)
             .setStyle(style)
+            // "5 new messages" in the header once there are more unread than the two shown.
+            .setNumber(unread)
+            .apply { if (unread > incoming.size) setSubText(ctx.resources.getQuantityString(R.plurals.new_messages_count, unread, unread)) }
             .apply { shortcutId?.let { setShortcutId(it); setLocusId(androidx.core.content.LocusIdCompat(it)) } }
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -263,5 +268,8 @@ class MessageNotifier @Inject constructor(
         const val CHANNEL_REMINDERS = "reminders"
         private const val TAG = "thread"
         private const val OTP_TIMEOUT_MS = 15 * 60 * 1000L
+
+        /** Messages listed in an expanded conversation notification; the rest are only counted. */
+        private const val SHOWN_MESSAGES = 2
     }
 }

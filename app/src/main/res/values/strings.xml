@@ -56,6 +56,10 @@
     <string name="search_min_chars">Type at least 2 characters</string>
     <string name="search_no_results">No results</string>
     <string name="clear_search">Clear search</string>
+    <plurals name="new_messages_count">
+        <item quantity="one">%d new message</item>
+        <item quantity="other">%d new messages</item>
+    </plurals>
     <plurals name="selected_count">
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
@@ -335,6 +339,9 @@
     <string name="no_sims">No active SIM found.</string>
     <string name="copy_text">Copy text</string>
     <string name="share">Share</string>
+    <string name="pnr">PNR</string>
+    <string name="status_seats">Status/Seats</string>
+    <string name="train_number">Train %1$s</string>
     <string name="copied">Copied</string>
     <string name="message_clip_label">Message</string>
     <plurals name="sms_count_a11y">

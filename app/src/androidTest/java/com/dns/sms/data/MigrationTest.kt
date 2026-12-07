@@ -74,6 +74,18 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate8To9AddsTravelColumns() {
+        helper.createDatabase(DB, 8).use { db ->
+            db.execSQL("INSERT INTO reminder (id, kind, title, detail, dueAt, sourceMessageId, threadId, dismissed) VALUES (1, 'BUS', 'Bus journey', NULL, 5, 9, 3, 0)")
+        }
+        helper.runMigrationsAndValidate(DB, 9, true, AppDatabase.MIGRATION_8_9).use { db ->
+            db.query("SELECT ref, seat, timeKnown FROM reminder WHERE id = 1").use { c ->
+                check(c.moveToFirst() && c.isNull(0) && c.isNull(1) && c.getInt(2) == 1)
+            }
+        }
+    }
+
+    @Test
     fun fullChain1To7() {
         helper.createDatabase(DB, 1).close()
         helper.runMigrationsAndValidate(

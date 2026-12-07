@@ -14,6 +14,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class FinanceProcessor @Inject constructor(private val dao: FinanceDao) : MessageProcessor {
+    override val key: String = "finance"
     override val version: Int = FinanceParser.VERSION
     private val knownByBank = HashMap<String, MutableList<Account>>()
 
