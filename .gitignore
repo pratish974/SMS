@@ -1,6 +1,11 @@
 # ---- AI assistant / personal working files (kept on disk, not in git) ----
-# Includes .claude/Requirement.md, .claude/screens/ reference screenshots and skill notes.
-.claude/
+# Includes .claude/Requirement.md and .claude/screens/ reference screenshots.
+.claude/*
+# ...except project skills' SKILL.md files, which are shared in git.
+!.claude/skills/
+.claude/skills/**
+!.claude/skills/**/
+!.claude/skills/**/SKILL.md
 CLAUDE.md
 CLAUDE.local.md
 

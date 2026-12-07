@@ -11,6 +11,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class MessageIndexProcessor @Inject constructor(private val dao: MessageFtsDao) : MessageProcessor {
+    override val key: String = "index"
     override val version: Int = 1
     override val inboxOnly: Boolean = false
 

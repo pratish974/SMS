@@ -24,10 +24,11 @@ class ReminderScheduler @Inject constructor(
     suspend fun reschedule() {
         val now = System.currentTimeMillis()
         val last = state.get(KEY_LAST_FIRED) ?: now
-        val items = reminders.upcoming(now - 3L * 24 * 60 * 60 * 1000).map { it.kind to it.dueAt }
+        val upcoming = reminders.upcoming(now - 3L * 24 * 60 * 60 * 1000)
+        val items = upcoming.map { it.kind to it.dueAt }
         val am = ctx.getSystemService(AlarmManager::class.java)
         val pi = pending()
-        val next = ReminderTiming.next(items, maxOf(last, now - 60_000))
+        val next = ReminderTiming.next(items, maxOf(last, now - 60_000)) { upcoming[it].timeKnown }
         if (next == null) am.cancel(pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
         if (state.get(KEY_LAST_FIRED) == null) state.put(ScanState(KEY_LAST_FIRED, now))
     }

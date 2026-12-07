@@ -31,9 +31,9 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 val now = System.currentTimeMillis()
                 val last = scheduler.lastFired()
                 val upcoming = app.reminderDao().upcoming(now - 3L * 24 * 60 * 60 * 1000)
-                val due = ReminderTiming.due(upcoming, { it.kind }, { it.dueAt }, last, now)
+                val due = ReminderTiming.due(upcoming, { it.kind }, { it.dueAt }, last, now) { it.timeKnown }
                 if (app.settings().notifyReminders.value && app.notifier().canPost()) {
-                    due.forEach { r -> post(context, r.id, r.title, r.detail, r.dueAt) }
+                    due.forEach { r -> post(context, r.id, r.title, r.detail, r.dueAt, r.timeKnown) }
                 }
                 scheduler.markFired(now)
             }
@@ -44,8 +44,8 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun post(ctx: Context, id: Long, title: String, detail: String?, dueAt: Long) {
-        val whenText = DateTimeFormatter.ofPattern("EEE, d MMM, h:mm a", Locale.getDefault())
+    private fun post(ctx: Context, id: Long, title: String, detail: String?, dueAt: Long, timeKnown: Boolean) {
+        val whenText = DateTimeFormatter.ofPattern(if (timeKnown) "EEE, d MMM, h:mm a" else "EEE, d MMM", Locale.getDefault())
             .format(Instant.ofEpochMilli(dueAt).atZone(ZoneId.systemDefault()))
         val open = PendingIntent.getActivity(
             ctx, (id % Int.MAX_VALUE).toInt(),

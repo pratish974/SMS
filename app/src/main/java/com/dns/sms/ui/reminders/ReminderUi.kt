@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,7 +26,12 @@ import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.ShoppingBasket
+import androidx.compose.material.icons.filled.Train
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,6 +74,7 @@ fun kindIcon(kind: String): ImageVector = when (kind) {
     "MOVIE" -> Icons.Filled.Movie
     "BUS" -> Icons.Filled.DirectionsBus
     "FLIGHT" -> Icons.Filled.Flight
+    "TRAIN" -> Icons.Filled.Train
     else -> Icons.Filled.Event
 }
 
@@ -87,7 +94,8 @@ fun statusLabel(status: String): String = stringResource(
 )
 
 @Composable
-fun ReminderCard(r: Reminder, onClick: (() -> Unit)?, onDismiss: (() -> Unit)?) {
+fun ReminderCard(r: Reminder, onClick: (() -> Unit)?, onDismiss: (() -> Unit)?, dismissLabel: Int = R.string.dismiss) {
+    if (r.kind == "TRAIN" && r.ref != null) return TravelCard(r, onClick, onDismiss, dismissLabel)
     Row(
         Modifier.fillMaxWidth().background(Cards, RoundedCornerShape(6.dp))
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
@@ -104,6 +112,78 @@ fun ReminderCard(r: Reminder, onClick: (() -> Unit)?, onDismiss: (() -> Unit)?) 
             )
         }
         if (onDismiss != null) IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, stringResource(R.string.dismiss)) }
+    }
+}
+
+/**
+ * A train trip like the reference: route, train number, date and time (when the SMS gave one),
+ * PNR and seat, with Share and a menu for dismiss/delete.
+ */
+@Composable
+fun TravelCard(r: Reminder, onClick: (() -> Unit)?, onDismiss: (() -> Unit)?, dismissLabel: Int = R.string.dismiss) {
+    val ctx = LocalContext.current
+    val route = if (r.fromCode != null && r.toCode != null) "${r.fromCode} → ${r.toCode}" else r.title
+    val trainText = r.vehicleNo?.let { stringResource(R.string.train_number, it) }
+    val pnrLabel = stringResource(R.string.pnr)
+    val seatLabel = stringResource(R.string.status_seats)
+    val shareTitle = stringResource(R.string.share)
+    var menu by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().background(Cards, RoundedCornerShape(6.dp))) {
+        Row(
+            Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }
+                .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(kindIcon(r.kind), contentDescription = null, Modifier.align(Alignment.Top), tint = Basket)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row {
+                    Column(Modifier.weight(1f)) {
+                        Text(route, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        r.vehicleNo?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(fmt(r.dueAt, "EEE, dd MMM"), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                        if (r.timeKnown) Text(fmt(r.dueAt, "HH:mm"), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row {
+                    LabelValue(pnrLabel, r.ref.orEmpty(), Modifier.weight(1f), Alignment.Start)
+                    r.seat?.let { LabelValue(seatLabel, it, Modifier, Alignment.End) }
+                }
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.padding(start = 4.dp),
+                tint = if (onClick != null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Transparent,
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.background)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = {
+                val text = listOfNotNull(
+                    route, trainText,
+                    fmt(r.dueAt, if (r.timeKnown) "EEE, dd MMM yyyy, HH:mm" else "EEE, dd MMM yyyy"),
+                    "$pnrLabel ${r.ref}", r.seat?.let { "$seatLabel $it" },
+                ).joinToString("\n")
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                try { ctx.startActivity(Intent.createChooser(send, shareTitle)) } catch (_: ActivityNotFoundException) { }
+            }) { Text(shareTitle.uppercase()) }
+            if (onDismiss != null) Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options), tint = MaterialTheme.colorScheme.primary) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(dismissLabel)) }, onClick = { menu = false; onDismiss() })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LabelValue(label: String, value: String, modifier: Modifier, align: Alignment.Horizontal) {
+    Column(modifier, horizontalAlignment = align) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

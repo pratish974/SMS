@@ -4,14 +4,29 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-data class ParsedReminder(val kind: String, val title: String, val detail: String?, val dueAt: Long)
+data class ParsedReminder(
+    val kind: String,
+    val title: String,
+    val detail: String?,
+    val dueAt: Long,
+    /** Travel fields (trains): booking reference, vehicle number, route, seat or booking status. */
+    val ref: String? = null,
+    val vehicleNo: String? = null,
+    val fromCode: String? = null,
+    val toCode: String? = null,
+    val seat: String? = null,
+    /** False when the SMS gives only a date (IRCTC "DP:N.A."); [dueAt] is then the end of that day. */
+    val timeKnown: Boolean = true,
+    /** A cancellation for [ref]: the processor dismisses the trip instead of adding one. */
+    val cancelled: Boolean = false,
+)
 
 /**
- * Bills, movies, bus and flights from SMS (no train/PNR status, Requirement.md section 2).
+ * Bills, movies, bus, flights and train tickets (IRCTC PNR SMS) from SMS.
  * Never throws. Ignores dates that are already in the past relative to the SMS.
  */
 object ReminderParser {
-    const val VERSION = 1
+    const val VERSION = 2
     private const val MAX_INPUT = 1000
 
     private val billDue = Regex("""\b(due date|due on|due by|is due|pay by|payment due|last date)\b""", RegexOption.IGNORE_CASE)
@@ -28,7 +43,7 @@ object ReminderParser {
     /** Words at least one of which every reminder template needs; lets the scanner skip the regexes for most SMS. */
     private val keywords = listOf(
         "due", "pay by", "last date", "flight", "departure", "boarding", "check", "ticket", "bus",
-        "movie", "cinema", "screen", "show", "pvr", "inox", "cinepolis", "bookmyshow",
+        "movie", "cinema", "screen", "show", "pvr", "inox", "cinepolis", "bookmyshow", "pnr",
     )
 
     fun mightMatch(body: String): Boolean = keywords.any { body.contains(it, ignoreCase = true) }
@@ -37,8 +52,9 @@ object ReminderParser {
         runCatching { parseUnsafe(sender, body.take(MAX_INPUT), receivedAt, zone) }.getOrNull()
 
     private fun parseUnsafe(sender: String, body: String, receivedAt: Long, zone: ZoneId): ParsedReminder? {
-        if (notReminder.containsMatchIn(body) || train.containsMatchIn(body)) return null
         val ref = ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(receivedAt), zone)
+        TrainTicketParser.parse(body, ref)?.let { return it }
+        if (notReminder.containsMatchIn(body) || train.containsMatchIn(body)) return null
         val brand = Banks.nameFor(sender)
         // Raw sender ids like "INDGOI" aren't helpful as a subtitle; only show names we know.
         val knownBrand = brand.takeIf { Banks.isKnown(sender) }

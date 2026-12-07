@@ -15,7 +15,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         Account::class, FinanceTxn::class, ScanState::class, Reminder::class, ShopOrder::class, OrderEvent::class,
         ScheduledMessage::class, MessageFts::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -98,6 +98,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Train tickets on the Reminders tab (2026-12-08): PNR, route, seat, date-only trips. */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `reminder` ADD COLUMN `ref` TEXT")
+                db.execSQL("ALTER TABLE `reminder` ADD COLUMN `vehicleNo` TEXT")
+                db.execSQL("ALTER TABLE `reminder` ADD COLUMN `fromCode` TEXT")
+                db.execSQL("ALTER TABLE `reminder` ADD COLUMN `toCode` TEXT")
+                db.execSQL("ALTER TABLE `reminder` ADD COLUMN `seat` TEXT")
+                db.execSQL("ALTER TABLE `reminder` ADD COLUMN `timeKnown` INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -116,7 +128,7 @@ abstract class AppDatabase : RoomDatabase() {
             EncryptedDbMigrator.encryptIfPlaintext(ctx, NAME, pass)
             return Room.databaseBuilder(ctx, AppDatabase::class.java, NAME)
                 .openHelperFactory(SupportOpenHelperFactory(pass.toByteArray()))
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .build()
         }
     }
