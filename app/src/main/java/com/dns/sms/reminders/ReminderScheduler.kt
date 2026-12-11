@@ -12,8 +12,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * One alarm for the next reminder. No exact-alarm permission (Play policy, Requirement.md section 8):
- * setAndAllowWhileIdle fires within minutes even in Doze, which is fine for reminders with lead time.
+ * One alarm for the next reminder. On the minute when "Alarms & reminders" is allowed (asked for on the
+ * Reminders tab); otherwise setAndAllowWhileIdle, which fires within minutes even in Doze.
  */
 @Singleton
 class ReminderScheduler @Inject constructor(
@@ -25,11 +25,19 @@ class ReminderScheduler @Inject constructor(
         val now = System.currentTimeMillis()
         val last = state.get(KEY_LAST_FIRED) ?: now
         val upcoming = reminders.upcoming(now - 3L * 24 * 60 * 60 * 1000)
-        val items = upcoming.map { it.kind to it.dueAt }
         val am = ctx.getSystemService(AlarmManager::class.java)
         val pi = pending()
-        val next = ReminderTiming.next(items, maxOf(last, now - 60_000)) { upcoming[it].timeKnown }
-        if (next == null) am.cancel(pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
+        val next = ReminderTiming.next(upcoming, maxOf(last, now - 60_000))
+        when {
+            next == null -> am.cancel(pi)
+            android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms() -> am.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                next,
+                pi
+            )
+
+            else -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
+        }
         if (state.get(KEY_LAST_FIRED) == null) state.put(ScanState(KEY_LAST_FIRED, now))
     }
 

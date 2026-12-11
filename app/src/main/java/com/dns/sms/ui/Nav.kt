@@ -1,46 +1,37 @@
 package com.dns.sms.ui
 
-import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.layout.fillMaxSize
 import android.Manifest
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.dns.sms.sms.ContactNames
-import com.dns.sms.sms.DefaultSmsGate
+import com.dns.sms.R
 import com.dns.sms.settings.AppSettings
 import com.dns.sms.settings.LaunchFolder
+import com.dns.sms.sms.ContactNames
+import com.dns.sms.sms.DefaultSmsGate
 import com.dns.sms.ui.compose.NewMessageScreen
 import com.dns.sms.ui.conversation.ConversationScreen
-import com.dns.sms.ui.onboarding.OnboardingScreen
+import com.dns.sms.ui.finance.AccountScreen
+import com.dns.sms.ui.finance.FinanceScreen
 import com.dns.sms.ui.messages.HiddenList
 import com.dns.sms.ui.messages.HiddenListScreen
+import com.dns.sms.ui.onboarding.OnboardingScreen
+import com.dns.sms.ui.reminders.*
 import com.dns.sms.ui.search.SearchScreen
-import com.dns.sms.ui.finance.AccountScreen
 import com.dns.sms.ui.settings.*
-import com.dns.sms.ui.reminders.AddReminderScreen
-import com.dns.sms.ui.reminders.OrderDetailScreen
-import com.dns.sms.ui.reminders.PastOrdersScreen
-import com.dns.sms.ui.reminders.PastRemindersScreen
-import com.dns.sms.ui.reminders.RemindersScreen
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import com.dns.sms.ui.finance.FinanceScreen
 import com.dns.sms.work.SmsScanWorker
-import com.dns.sms.R
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.flow.Flow
 
 sealed interface NavRequest {
@@ -58,6 +49,7 @@ private const val SETTINGS = "settings"
 private const val PAST_REMINDERS = "past_reminders"
 private const val PAST_ORDERS = "past_orders"
 private const val ADD_REMINDER = "add_reminder"
+private const val SELECT_SMS = "select_sms"
 private const val ARCHIVED = "archived"
 private const val BLOCKED = "blocked"
 
@@ -91,6 +83,9 @@ fun AppNav(gate: DefaultSmsGate, prefs: AppPrefs, contacts: ContactNames, settin
     }
     if (!isDefault && !promptDone && !accepted) {
         OnboardingScreen(
+            // Existing installs that already accepted once never see the introduction.
+            showIntro = !prefs.introSeen && !prefs.wasDefaultOnce,
+            onIntroDone = { prefs.introSeen = true },
             onAccept = {
                 prefs.setDisclosureAccepted(true)
                 roleLauncher.launch(gate.requestIntent())
@@ -100,9 +95,16 @@ fun AppNav(gate: DefaultSmsGate, prefs: AppPrefs, contacts: ContactNames, settin
         return
     }
     if (!isDefault && !promptDone) LaunchedEffect(Unit) { roleLauncher.launch(gate.requestIntent()) }
+    // First time as the default SMS app: show the inbox being organized (skipped on upgrades, where
+    // wasDefaultOnce is already set, and never shown twice).
+    var organizing by rememberSaveable { mutableStateOf(!prefs.organizingShown && !prefs.wasDefaultOnce) }
     if (isDefault) {
         LaunchedEffect(Unit) { prefs.wasDefaultOnce = true }
         RequestRuntimePermissionsOnce(prefs, onResult = contacts::invalidate)
+        if (organizing) {
+            com.dns.sms.ui.onboarding.OrganizingScreen(onDone = { prefs.organizingShown = true; organizing = false })
+            return
+        }
     }
 
     val nav = rememberNavController()
@@ -146,7 +148,10 @@ fun AppNav(gate: DefaultSmsGate, prefs: AppPrefs, contacts: ContactNames, settin
                         LaunchFolder.TRANSACTIONS -> Folder.TRANSACTIONS
                         LaunchFolder.PROMOTIONS -> Folder.PROMOTIONS
                         LaunchFolder.LAST_RECEIVED -> null
+                        LaunchFolder.LAST_OPENED -> Folder.entries.firstOrNull { it.name == prefs.lastFolder }
+                            ?: Folder.PERSONAL
                     },
+                    onFolderChanged = { prefs.lastFolder = it.name },
                     onOpenThread = openThread,
                     onCompose = { nav.navigate(composeRoute()) },
                     onSearch = { nav.navigate(SEARCH) },
@@ -209,7 +214,34 @@ fun AppNav(gate: DefaultSmsGate, prefs: AppPrefs, contacts: ContactNames, settin
         }
         composable(PAST_REMINDERS) { PastRemindersScreen(onBack = { nav.popBackStack() }) }
         composable(PAST_ORDERS) { PastOrdersScreen(onBack = { nav.popBackStack() }, onOpenOrder = { nav.navigate(orderRoute(it)) }) }
-        composable(ADD_REMINDER) { AddReminderScreen(onBack = { nav.popBackStack() }) }
+        composable(ADD_REMINDER) { entry ->
+            val picked by entry.savedStateHandle.getStateFlow(KEY_ATTACHED_SMS, -1L).collectAsState()
+            AddReminderScreen(
+                onBack = { nav.popBackStack() }, onPickSms = { nav.navigate(SELECT_SMS) },
+                picked = picked, onPickedConsumed = { entry.savedStateHandle[KEY_ATTACHED_SMS] = -1L },
+            )
+        }
+        composable(SELECT_SMS) {
+            SelectSmsScreen(
+                onBack = { nav.popBackStack() },
+                onOpenThread = { nav.navigate("$SELECT_SMS/$it") })
+        }
+        composable(
+            "$SELECT_SMS/{threadId}",
+            arguments = listOf(navArgument("threadId") { type = NavType.LongType })
+        ) { entry ->
+            SelectSmsThreadScreen(
+                onBack = { nav.popBackStack() },
+                onAttach = attach@{ id ->
+                    // A second tap during the exit animation must not run this again.
+                    if (!entry.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@attach
+                    val form = runCatching { nav.getBackStackEntry(ADD_REMINDER) }.getOrNull()
+                        ?: return@attach run { nav.popBackStack() }
+                    form.savedStateHandle[KEY_ATTACHED_SMS] = id
+                    nav.popBackStack(ADD_REMINDER, inclusive = false)
+                },
+            )
+        }
         composable("order/{key}", arguments = listOf(navArgument("key") { type = NavType.StringType })) {
             OrderDetailScreen(onBack = { nav.popBackStack() })
         }

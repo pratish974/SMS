@@ -1,0 +1,140 @@
+# Ready-to-use builds on every push to develop (and master).
+#
+# Each run tests the commit, then builds from the release (R8-shrunk) configuration:
+#   - sms-<version>-<branch>-<sha>.apk   installs directly on an Android phone
+#   - sms-<version>-<branch>-<sha>.aab   the Play Store bundle (Play Console -> upload)
+#   - mapping-*.txt                      to read crash stack traces from this build
+# and publishes them two ways:
+#   1. As a workflow artifact (Actions tab -> this run -> Artifacts), kept 30 days.
+#   2. As a rolling GitHub pre-release "<branch>-latest" (e.g. develop-latest) that always holds the
+#      newest build of that branch, so there is one fixed download link per branch.
+# Numbered releases (vX.Y.Z) still go through release.yml.
+#
+# Signing: uses the same repository secrets as release.yml:
+#   SMS_KEYSTORE_BASE64, SMS_KEYSTORE_PASSWORD, SMS_KEY_ALIAS, SMS_KEY_PASSWORD
+# With them, the APK and bundle are signed with your upload key: the bundle can go to Play.
+# Without them, both are signed with a throwaway key made for this run ("-testkey" in the file
+# names): the APK still installs on a phone, but Play rejects the bundle and the APK can't update an
+# installed copy signed with your real key.
+# Play also needs a higher versionCode for every upload: run "Bump version" before uploading again.
+name: Branch builds
+
+on:
+  push:
+    branches: [develop, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write # to update the "<branch>-latest" pre-release
+
+# A newer push to the same branch replaces a build that is still running.
+concurrency:
+  group: branch-build-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build
+
+      - name: Read version
+        id: version
+        run: |
+          out=$(./gradlew -q :app:printVersion)
+          name=$(echo "$out" | sed -n 's/^versionName=//p')
+          code=$(echo "$out" | sed -n 's/^versionCode=//p')
+          branch=$(echo "$GITHUB_REF_NAME" | tr '/' '-')
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "file=sms-$name-$branch-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Signing key
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.SMS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "SMS_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+            echo "suffix=" >> "$GITHUB_OUTPUT"
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No signing secrets: signing with a throwaway test key. The APK installs on a phone; the bundle is NOT accepted by Play."
+            pass=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storetype PKCS12 -alias test \
+              -keyalg RSA -keysize 2048 -validity 365 -storepass "$pass" -keypass "$pass" \
+              -dname "CN=Test build" -noprompt
+            echo "::add-mask::$pass"
+            {
+              echo "SMS_KEYSTORE_FILE=$RUNNER_TEMP/test.jks"
+              echo "SMS_KEYSTORE_PASSWORD=$pass"
+              echo "SMS_KEY_ALIAS=test"
+              echo "SMS_KEY_PASSWORD=$pass"
+            } >> "$GITHUB_ENV"
+            echo "suffix=-testkey" >> "$GITHUB_OUTPUT"
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test and build APK + bundle
+        env:
+          # Real secrets when present; otherwise the test key's values set above stay in effect.
+          SMS_KEYSTORE_PASSWORD: ${{ secrets.SMS_KEYSTORE_PASSWORD || env.SMS_KEYSTORE_PASSWORD }}
+          SMS_KEY_ALIAS: ${{ secrets.SMS_KEY_ALIAS || env.SMS_KEY_ALIAS }}
+          SMS_KEY_PASSWORD: ${{ secrets.SMS_KEY_PASSWORD || env.SMS_KEY_PASSWORD }}
+        run: ./gradlew --stacktrace :app:testDebugUnitTest :app:checkReleaseSize :app:assembleRelease :app:bundleRelease
+
+      - name: Check signatures
+        run: |
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          case "$apk" in *unsigned*) echo "::error::APK is unsigned"; exit 1;; esac
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify "$apk"
+          jarsigner -verify app/build/outputs/bundle/release/*.aab > /dev/null
+
+      - name: Collect files
+        run: |
+          mkdir -p dist
+          base="${{ steps.version.outputs.file }}${{ steps.signing.outputs.suffix }}"
+          cp "$(ls app/build/outputs/apk/release/*.apk | head -1)" "dist/$base.apk"
+          cp app/build/outputs/bundle/release/*.aab "dist/$base.aab"
+          cp app/build/outputs/mapping/release/mapping.txt "dist/mapping-$base.txt"
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          rm -f "$RUNNER_TEMP"/*.jks
+
+      - name: Summary
+        run: |
+          {
+            echo "### ${{ steps.version.outputs.file }}"
+            echo "versionName ${{ steps.version.outputs.name }}, versionCode ${{ steps.version.outputs.code }}"
+            if [ "${{ steps.signing.outputs.upload }}" = true ]; then
+              echo "Signed with the upload key: the .aab can be uploaded to Play (if this versionCode is new there)."
+            else
+              echo "Signed with a throwaway **test key**: install the .apk on a phone; the .aab is not for Play."
+            fi
+            echo; echo '```'; ls -l dist; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.version.outputs.file }}${{ steps.signing.outputs.suffix }}
+          path: dist/*
+          retention-days: 30
+
+      - name: Replace files on the "<branch>-latest" pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.branch }}-latest
+        run: |
+          # Move the tag to this commit and drop the previous build's files.
+          git tag -f "$TAG"
+          git push -f origin "$TAG"
+          gh release delete "$TAG" --yes 2>/dev/null || true
+          gh release create "$TAG" dist/* \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Latest ${{ steps.version.outputs.branch }} build: ${{ steps.version.outputs.name }} (${GITHUB_SHA::7})" \
+            --notes "Automatic build of ${{ steps.version.outputs.branch }} at ${GITHUB_SHA::7}. Install the .apk on a phone; upload the .aab to Play. Numbered releases are vX.Y.Z."

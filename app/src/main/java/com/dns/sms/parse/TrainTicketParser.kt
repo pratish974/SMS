@@ -1,5 +1,6 @@
 package com.dns.sms.parse
 
+import com.dns.sms.reminders.ReminderTiming
 import java.time.LocalTime
 import java.time.ZonedDateTime
 
@@ -24,6 +25,7 @@ internal object TrainTicketParser {
     private val seat = Regex("""(?<![A-Za-z0-9])(?:CNF\s*/\s*)?([A-Z]{1,2}\d{1,2})\s*[ ,/]\s*(\d{1,3})(?![\d.])""")
     private val waiting = Regex("""\b(GNWL|RLWL|PQWL|TQWL|RSWL|RLGN|RAC|WL)\s*[/ ]?\s*(\d{1,3})\b""")
     private val cancelled = Regex("""\bcancell?ed\b""", RegexOption.IGNORE_CASE)
+    private val chartPrepared = Regex("""\bchart\s*(?:is\s*|has\s*been\s*)?prepared\b""", RegexOption.IGNORE_CASE)
 
     fun parse(body: String, ref: ZonedDateTime): ParsedReminder? {
         val pnrNo = pnr.find(body)?.groupValues?.get(1) ?: return null
@@ -32,9 +34,9 @@ internal object TrainTicketParser {
             return ParsedReminder("TRAIN", "PNR $pnrNo", null, 0, ref = pnrNo, vehicleNo = train, cancelled = true)
         }
         train ?: return null
-        val date = doj.findAll(body).firstNotNullOfOrNull { m ->
-            DateExtractor.firstAfter(body, m.range.last + 1, ref)?.takeIf { it.start <= m.range.last + 1 }
-        } ?: return null
+        val dates = DateExtractor.findAll(body, ref)
+        val date = doj.findAll(body).firstNotNullOfOrNull { m -> dates.firstOrNull { it.start == m.range.last + 1 } }
+            ?: return null
         val time = departure.find(body)?.let { m ->
             val h = m.groupValues[1].toInt()
             val min = m.groupValues[2].toInt()
@@ -46,7 +48,7 @@ internal object TrainTicketParser {
             seats.isNotEmpty() -> seats.first() + if (seats.size > 1) " +${seats.size - 1}" else ""
             else -> waiting.find(body)?.let { "${it.groupValues[1]} ${it.groupValues[2]}" }
         }
-        val at = date.date.atTime(time ?: LocalTime.of(23, 59)).atZone(ref.zone)
+        val at = date.date.atTime(time ?: ReminderTiming.DATE_ONLY_TIME).atZone(ref.zone)
         if (at.isBefore(ref.minusDays(1))) return null
         val title = if (from != null && to != null) "$from → $to" else "Train $train"
         return ParsedReminder(
@@ -54,6 +56,7 @@ internal object TrainTicketParser {
             detail = listOfNotNull("Train $train".takeIf { from != null }, "PNR $pnrNo", seatText).joinToString(" · "),
             dueAt = at.toInstant().toEpochMilli(),
             ref = pnrNo, vehicleNo = train, fromCode = from, toCode = to, seat = seatText, timeKnown = time != null,
+            status = com.dns.sms.data.Reminder.STATUS_CHART_PREPARED.takeIf { chartPrepared.containsMatchIn(body) },
         )
     }
 

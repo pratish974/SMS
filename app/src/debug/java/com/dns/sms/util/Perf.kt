@@ -2,19 +2,20 @@ package com.dns.sms.util
 
 import android.os.SystemClock
 import android.util.Log
-import com.dns.sms.BuildConfig
 
 /**
- * Debug-only timing logs for performance testing (tag "Perf"). Logs counts and milliseconds only,
- * never message content. R8 strips Log.d from release builds.
+ * Timing logs for performance testing (tag "Perf"), debug builds only: release builds compile the
+ * no-op twin in src/release. Logs counts and milliseconds only, never message content.
  */
 object Perf {
+    const val ENABLED = true
+
     @Volatile var folderSwitchStartedAt = 0L
 
     fun now(): Long = SystemClock.elapsedRealtime()
 
     fun log(msg: String) {
-        if (BuildConfig.DEBUG) Log.d("Perf", msg)
+        Log.d("Perf", msg)
     }
 
     inline fun <T> time(label: String, block: () -> T): T {

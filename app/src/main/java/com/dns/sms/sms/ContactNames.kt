@@ -3,8 +3,8 @@ package com.dns.sms.sms
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.database.ContentObserver
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.ContactsContract
@@ -15,9 +15,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
-import kotlin.time.Duration.Companion.milliseconds
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Display names and photos from contacts, used only when READ_CONTACTS is granted. Cached per process. */
 @Singleton
@@ -32,7 +32,7 @@ class ContactNames @Inject constructor(@param:ApplicationContext private val ctx
     @Volatile private var directory: Map<String, Entry>? = null
 
     private fun directory(): Map<String, Entry> = directory ?: synchronized(this) {
-        directory ?: loadDirectory().also { directory = it }
+        directory ?: com.dns.sms.util.Perf.time("contacts.directory") { loadDirectory() }.also { directory = it }
     }
 
     private fun loadDirectory(): Map<String, Entry> = runCatching {
@@ -64,7 +64,16 @@ class ContactNames @Inject constructor(@param:ApplicationContext private val ctx
         return if (digits.length >= 10) digits.takeLast(10) else digits.ifEmpty { null }
     }
 
-    private fun granted() = ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+    private fun checkGranted() =
+        ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Cached: the inbox asks for every conversation (thousands on a large inbox), and each permission
+     * check is a call into the system. Refreshed by [refreshPermission] (on resume) and [invalidate].
+     */
+    @Volatile
+    private var grantedCache: Boolean? = null
+    private fun granted(): Boolean = grantedCache ?: checkGranted().also { grantedCache = it }
 
     private fun entry(address: String): Entry? {
         if (!granted()) return null
@@ -86,7 +95,8 @@ class ContactNames @Inject constructor(@param:ApplicationContext private val ctx
 
     /** Cheap; call on resume. Recomputes only if the contacts permission was granted or revoked. */
     fun refreshPermission() {
-        val granted = ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        val granted = checkGranted()
+        grantedCache = granted
         if (lastGranted != null && lastGranted != granted) invalidate()
         lastGranted = granted
     }
@@ -94,6 +104,7 @@ class ContactNames @Inject constructor(@param:ApplicationContext private val ctx
     /** Call after the contacts permission changes; names and "saved contact" checks are recomputed. */
     fun invalidate() {
         directory = null
+        grantedCache = null
         manualInvalidations.value++
     }
 

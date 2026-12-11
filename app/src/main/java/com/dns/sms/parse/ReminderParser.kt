@@ -19,6 +19,8 @@ data class ParsedReminder(
     val timeKnown: Boolean = true,
     /** A cancellation for [ref]: the processor dismisses the trip instead of adding one. */
     val cancelled: Boolean = false,
+    /** Travel: booking status this SMS reports, e.g. [com.dns.sms.data.Reminder.STATUS_CHART_PREPARED]. */
+    val status: String? = null,
 )
 
 /**
@@ -26,7 +28,7 @@ data class ParsedReminder(
  * Never throws. Ignores dates that are already in the past relative to the SMS.
  */
 object ReminderParser {
-    const val VERSION = 2
+    const val VERSION = 3
     private const val MAX_INPUT = 1000
 
     private val billDue = Regex("""\b(due date|due on|due by|is due|pay by|payment due|last date)\b""", RegexOption.IGNORE_CASE)

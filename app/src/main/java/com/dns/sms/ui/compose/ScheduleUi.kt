@@ -8,29 +8,14 @@ import android.content.Intent
 import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,7 +31,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.util.*
 
 fun scheduleLabel(ctx: Context, millis: Long): String {
     val pattern = if (DateFormat.is24HourFormat(ctx)) "EEE, d MMM, HH:mm" else "EEE, d MMM, h:mm a"
@@ -75,14 +60,19 @@ fun pickDateTime(ctx: Context, initial: Long?, onPicked: (Long) -> Unit) {
     }.show()
 }
 
-/** Asks once to allow exact alarms so scheduled messages go out on the minute. */
+/** Asks to allow exact alarms so scheduled messages (and reminders) arrive on the minute. */
 @Composable
-fun ExactTimingDialog(intent: Intent, onDone: () -> Unit) {
+fun ExactTimingDialog(
+    intent: Intent,
+    title: Int = R.string.exact_timing_title,
+    body: Int = R.string.exact_timing_body,
+    onDone: () -> Unit,
+) {
     val ctx = LocalContext.current
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text(stringResource(R.string.exact_timing_title)) },
-        text = { Text(stringResource(R.string.exact_timing_body)) },
+        title = { Text(stringResource(title)) },
+        text = { Text(stringResource(body)) },
         confirmButton = {
             TextButton(onClick = {
                 onDone()
@@ -125,7 +115,7 @@ fun ScheduledItem(
             )
             Text(m.body, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
         }
-        androidx.compose.foundation.layout.Box {
+        Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options)) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.send_now)) }, onClick = { menu = false; onSendNow() })

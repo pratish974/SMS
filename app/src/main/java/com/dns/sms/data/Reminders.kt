@@ -1,11 +1,6 @@
 package com.dns.sms.data
 
-import androidx.room.Dao
-import androidx.room.Entity
-import androidx.room.Index
-import androidx.room.PrimaryKey
-import androidx.room.Query
-import androidx.room.Upsert
+import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
 /** A reminder: parsed from SMS (bills, movies, bus, flights, trains) or added by hand. */
@@ -34,7 +29,13 @@ data class Reminder(
     val seat: String? = null,
     /** False when only the date is known; [dueAt] is then the end of that day. */
     val timeKnown: Boolean = true,
-)
+    /** Travel: latest booking status from a later SMS, e.g. [STATUS_CHART_PREPARED]; null if none yet. */
+    val status: String? = null,
+) {
+    companion object {
+        const val STATUS_CHART_PREPARED = "CHART_PREPARED"
+    }
+}
 
 @Dao
 interface ReminderDao {
@@ -65,7 +66,8 @@ interface ReminderDao {
     @Query("DELETE FROM reminder WHERE id = :id")
     suspend fun delete(id: Long)
 
-    @Query("DELETE FROM reminder WHERE sourceMessageId IS NOT NULL AND dismissed = 0")
+    /** Parsed reminders only: a manual reminder with an attached SMS also has a sourceMessageId. */
+    @Query("DELETE FROM reminder WHERE sourceMessageId IS NOT NULL AND kind != 'MANUAL' AND dismissed = 0")
     suspend fun clearParsedActive()
 }
 

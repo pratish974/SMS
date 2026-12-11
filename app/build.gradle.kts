@@ -76,6 +76,16 @@ android {
         // Phones only (FEAT-2): x86_64 adds ~13 MB of SQLCipher for ChromeOS/emulators, which aren't targets.
         disable += "ChromeOsAbiSupport"
     }
+    packaging {
+        resources {
+            // Not needed at runtime: library licence texts, Kotlin reflection metadata (no kotlin-reflect),
+            // coroutine debug probes and version stamps.
+            excludes += listOf(
+                "META-INF/**/LICENSE*", "META-INF/*.version", "META-INF/*.kotlin_module",
+                "kotlin/**/*.kotlin_builtins", "kotlin/*.kotlin_builtins", "DebugProbesKt.bin",
+            )
+        }
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -107,7 +117,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -120,10 +129,10 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.sqlcipher.android) { artifact { type = "aar" } }
     implementation(libs.androidx.sqlite.ktx)
-    implementation(libs.androidx.biometric)
     implementation(libs.play.services.auth)
+    // Play services asks for Fragment 1.5; keep the newer, already verified one (the app itself uses none).
+    constraints { implementation(libs.androidx.fragment) }
     implementation(libs.play.services.auth.blockstore)
-    implementation(libs.androidx.fragment.ktx)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
@@ -132,6 +141,8 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.work.runtime.ktx)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Previews are a development aid: keep them (and any @Preview code, under src/debug) out of release.
+    debugImplementation(libs.androidx.compose.ui.tooling.preview)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
@@ -147,7 +158,7 @@ tasks.register("checkReleaseSize") {
             .listFiles { f -> f.extension == "apk" }?.maxByOrNull { it.lastModified() }
             ?: throw GradleException("No release APK found")
         val mb = apk.length() / 1_000_000.0
-        val budgetMb = 16.0 // measured 15.1 MB on 2026-11-21
+        val budgetMb = 8.0 // measured 7.0 MB on 2026-12-11 (was 15.1 MB on 2026-11-21)
         println("Release APK: %.1f MB (budget %.1f MB)".format(mb, budgetMb))
         if (mb > budgetMb) throw GradleException("Release APK is %.1f MB, over the %.1f MB budget".format(mb, budgetMb))
     }

@@ -1,19 +1,22 @@
 [versions]
-agp = "9.5.2"
+agp = "9.1.1"
+# Kotlin stays on 2.4.x for now: with 2.5.0, Hilt 2.61 can't read the compiled code without a patched
+# metadata reader, and this AGP's lint misreads 2.5 code (false Recycle / Flow errors). Move together
+# with a Hilt release that supports 2.5 and a newer AGP.
+#noinspection NewerVersionAvailable,GradleDependency
 kotlin = "2.4.21"
 ksp = "2.3.14"
 coreKtx = "1.19.1"
 activityCompose = "1.13.0"
-composeBom = "2026.11.01"
+composeBom = "2026.12.00"
 lifecycle = "2.11.1"
 room = "2.8.5"
-hilt = "2.60.1"
+hilt = "2.61"
 androidxHilt = "1.4.0"
 navigation = "2.10.2"
 work = "2.12.0"
-sqlcipher = "4.20.0"
+sqlcipher = "4.21.0"
 sqlite = "2.7.1"
-biometric = "1.1.0"
 fragment = "1.9.1"
 playAuth = "22.0.0"
 blockstore = "16.4.0"
@@ -48,8 +51,7 @@ androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx"
 androidx-room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
 sqlcipher-android = { group = "net.zetetic", name = "sqlcipher-android", version.ref = "sqlcipher" }
 androidx-sqlite-ktx = { group = "androidx.sqlite", name = "sqlite-ktx", version.ref = "sqlite" }
-androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
-androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
+androidx-fragment = { group = "androidx.fragment", name = "fragment", version.ref = "fragment" }
 play-services-auth-blockstore = { group = "com.google.android.gms", name = "play-services-auth-blockstore", version.ref = "blockstore" }
 play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playAuth" }
 kotlinx-serialization-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-core", version.ref = "serialization" }

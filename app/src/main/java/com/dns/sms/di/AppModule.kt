@@ -4,11 +4,7 @@ import android.app.role.RoleManager
 import android.content.ContentResolver
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
-import com.dns.sms.data.AppDatabase
-import com.dns.sms.data.DeliveryReportDao
-import com.dns.sms.data.MessageMetaDao
-import com.dns.sms.data.SenderOverrideDao
-import com.dns.sms.data.ThreadMetaDao
+import com.dns.sms.data.*
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -26,12 +22,11 @@ object AppModule {
     @Provides fun messageMetaDao(db: AppDatabase): MessageMetaDao = db.messageMetaDao()
     @Provides fun deliveryReportDao(db: AppDatabase): DeliveryReportDao = db.deliveryReportDao()
     @Provides fun threadMetaDao(db: AppDatabase): ThreadMetaDao = db.threadMetaDao()
-    @Provides fun financeDao(db: AppDatabase): com.dns.sms.data.FinanceDao = db.financeDao()
-    @Provides fun scanStateDao(db: AppDatabase): com.dns.sms.data.ScanStateDao = db.scanStateDao()
-    @Provides fun reminderDao(db: AppDatabase): com.dns.sms.data.ReminderDao = db.reminderDao()
-    @Provides fun orderDao(db: AppDatabase): com.dns.sms.data.OrderDao = db.orderDao()
-    @Provides fun messageFtsDao(db: AppDatabase): com.dns.sms.data.MessageFtsDao = db.messageFtsDao()
-    @Provides fun scheduledDao(db: AppDatabase): com.dns.sms.data.ScheduledDao = db.scheduledDao()
+    @Provides fun financeDao(db: AppDatabase): FinanceDao = db.financeDao()
+    @Provides fun scanStateDao(db: AppDatabase): ScanStateDao = db.scanStateDao()
+    @Provides fun reminderDao(db: AppDatabase): ReminderDao = db.reminderDao()
+    @Provides fun orderDao(db: AppDatabase): OrderDao = db.orderDao()
+    @Provides fun scheduledDao(db: AppDatabase): ScheduledDao = db.scheduledDao()
 
     @Provides fun contentResolver(@ApplicationContext ctx: Context): ContentResolver = ctx.contentResolver
 

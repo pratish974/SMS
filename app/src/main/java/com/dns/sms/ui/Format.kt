@@ -6,7 +6,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.util.*
 
 object Format {
     /** Settings > General > Use 24 hours format; null follows the system. */
@@ -20,6 +20,10 @@ object Format {
         val locale = Locale.getDefault()
         return formatters.getOrPut("$pattern|$locale") { DateTimeFormatter.ofPattern(pattern, locale) }
     }
+
+    /** [millis] in the device zone with [pattern], using the cached formatter. */
+    fun pattern(millis: Long, pattern: String): String =
+        fmt(pattern).format(Instant.ofEpochMilli(millis).atZone(zone()))
 
     fun time(ctx: Context, millis: Long): String {
         val pattern = if (force24h ?: DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm a"

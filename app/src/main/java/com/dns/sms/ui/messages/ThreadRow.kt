@@ -2,22 +2,12 @@ package com.dns.sms.ui.messages
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,7 +56,10 @@ fun ThreadRow(
                 Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
             }
         } else {
-            Avatar(t.title, t.addresses.firstOrNull() ?: t.title, photo = t.photo?.let(android.net.Uri::parse))
+            Avatar(
+                t.title,
+                t.addresses.firstOrNull() ?: t.title,
+                photo = remember(t.photo) { t.photo?.let(android.net.Uri::parse) })
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {

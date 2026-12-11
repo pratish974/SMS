@@ -4,11 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.provider.Telephony
 import androidx.hilt.work.HiltWorker
-import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.WorkerParameters
+import androidx.work.*
 import com.dns.sms.classify.Category
 import com.dns.sms.classify.FolderResolver
 import com.dns.sms.classify.OtpDetector
@@ -40,7 +36,7 @@ class MessageRulesWorker @AssistedInject constructor(
     private val contacts: ContactNames,
     private val blockList: BlockList,
     private val overrides: SenderOverrideDao,
-    private val ftsDao: com.dns.sms.data.MessageFtsDao,
+    private val searchIndex: com.dns.sms.data.SearchIndex,
 ) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
@@ -81,7 +77,7 @@ class MessageRulesWorker @AssistedInject constructor(
     private fun Retention.cutoff(now: Long): Long? = if (this == Retention.NEVER) null else now - days * DAY_MS
 
     /** Old messages of [threadIds]: ids are read per thread chunk, starred ones filtered in Kotlin, then deleted. */
-    private suspend fun deleteInThreads(threadIds: List<Long>, cutoff: Long, starredSms: Set<Long>) {
+    private fun deleteInThreads(threadIds: List<Long>, cutoff: Long, starredSms: Set<Long>) {
         var deleted = 0
         var failed = 0
         threadIds.chunked(THREAD_CHUNK).forEach { chunk ->
@@ -101,12 +97,12 @@ class MessageRulesWorker @AssistedInject constructor(
     }
 
     /** Deletes [ids] except starred ones; returns (deleted count, failed chunks). Also drops them from the search index. */
-    private suspend fun deleteIds(ids: List<Long>, starredSms: Set<Long> = emptySet()): Pair<Int, Int> {
+    private fun deleteIds(ids: List<Long>, starredSms: Set<Long> = emptySet()): Pair<Int, Int> {
         var deleted = 0
         var failed = 0
         RuleDeletion.deletionChunks(ids, starredSms).forEach { chunk ->
             runCatching { resolver.delete(Telephony.Sms.CONTENT_URI, "_id IN (${chunk.joinToString(",")})", null) }
-                .onSuccess { deleted += it; runCatching { ftsDao.delete(chunk) } }
+                .onSuccess { deleted += it; runCatching { searchIndex.markGone(chunk) } }
                 .onFailure { failed++; android.util.Log.w("MessageRules", "delete chunk of ${chunk.size} failed: ${it.javaClass.simpleName}") }
         }
         return deleted to failed
@@ -127,7 +123,7 @@ class MessageRulesWorker @AssistedInject constructor(
                 NAME, ExistingPeriodicWorkPolicy.UPDATE,
                 // FEAT-4: housekeeping can wait for a healthy battery.
                 PeriodicWorkRequestBuilder<MessageRulesWorker>(1, TimeUnit.DAYS)
-                    .setConstraints(androidx.work.Constraints.Builder().setRequiresBatteryNotLow(true).build()).build(),
+                    .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build()).build(),
             )
         }
     }
