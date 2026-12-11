@@ -1,68 +1,42 @@
 package com.dns.sms.ui.messages
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import com.dns.sms.settings.SwipeAction
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Switch
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dns.sms.R
+import com.dns.sms.settings.SwipeAction
 import com.dns.sms.sms.ConversationThread
 import com.dns.sms.sms.Message
 import com.dns.sms.ui.Avatar
 import com.dns.sms.ui.Folder
 import com.dns.sms.ui.Format
+import kotlinx.coroutines.launch
 
 @Composable
 fun ConversationListScreen(
@@ -114,9 +88,9 @@ fun ConversationListScreen(
         return
     }
     val threads = com.dns.sms.classify.ThreadList.unreadOnly(all, unreadOnly)
-    // Perf: time from tapping the folder until its list has been drawn once.
-    androidx.compose.runtime.LaunchedEffect(folder) {
-        androidx.compose.runtime.withFrameNanos { }
+    // Perf (debug builds): time from tapping the folder until its list has been drawn once.
+    if (com.dns.sms.util.Perf.ENABLED) LaunchedEffect(folder) {
+        withFrameNanos { }
         val start = com.dns.sms.util.Perf.folderSwitchStartedAt
         if (start > 0) com.dns.sms.util.Perf.log("folder ${folder.name} shown (${all.size} threads): ${com.dns.sms.util.Perf.now() - start} ms")
     }
@@ -133,7 +107,7 @@ fun ConversationListScreen(
     val res = androidx.compose.ui.platform.LocalResources.current
     LazyColumn(
         modifier.fillMaxSize().then(swipeTabs),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomInset),
+        contentPadding = PaddingValues(bottom = bottomInset),
     ) {
         item(key = "header") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -255,7 +229,7 @@ private fun StarredList(vm: ConversationListViewModel, onOpenThread: (Long) -> U
     when {
         list == null -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         list.isEmpty() -> EmptyState(stringResource(R.string.starred_empty), modifier)
-        else -> LazyColumn(modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomInset)) {
+        else -> LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset)) {
             items(list, key = { it.key }, contentType = { "starred" }) { m ->
                 StarredRow(m, me, onClick = { onOpenThread(m.threadId) }, onUnstar = { vm.unstar(m) })
                 HorizontalDivider(Modifier.padding(start = 76.dp), color = MaterialTheme.colorScheme.outlineVariant)

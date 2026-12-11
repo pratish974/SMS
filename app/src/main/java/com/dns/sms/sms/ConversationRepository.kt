@@ -1,29 +1,25 @@
 package com.dns.sms.sms
 
-import androidx.core.net.toUri
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.provider.Telephony
+import androidx.core.net.toUri
 import com.dns.sms.data.DeliveryReportDao
-import com.dns.sms.data.MessageFtsDao
 import com.dns.sms.data.ScanStateDao
+import com.dns.sms.data.SearchIndex
 import com.dns.sms.parse.SmsScanner
 import com.dns.sms.send.MessageStatus
 import com.dns.sms.send.StatusMapper
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Reads conversations from the Telephony provider (the source of truth, Requirement.md section 6).
@@ -36,7 +32,7 @@ class ConversationRepository @Inject constructor(
     private val gate: DefaultSmsGate,
     private val contacts: ContactNames,
     private val deliveryReports: DeliveryReportDao,
-    private val fts: MessageFtsDao,
+    private val fts: SearchIndex,
     private val scanState: ScanStateDao,
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -65,18 +61,33 @@ class ConversationRepository @Inject constructor(
         val uri = Telephony.Threads.CONTENT_URI.buildUpon().appendQueryParameter("simple", "true").build()
         val sel = if (onlyId != null) "_id = ?" else "message_count > 0"
         val args = onlyId?.let { arrayOf(it.toString()) }
-        val rows = resolver.query(
+        val rows = com.dns.sms.util.Perf.time("threads.query") {
+            resolver.query(
             uri,
-            arrayOf("_id", "date", "recipient_ids", "snippet"),
+                arrayOf("_id", "date", "recipient_ids", "snippet", "read"),
             sel, args, "date DESC",
         )?.use { c ->
             buildList {
-                while (c.moveToNext()) add(ThreadRow(c.getLong(0), c.getLong(1), c.getString(2).orEmpty(), c.getString(3).orEmpty()))
+                while (c.moveToNext()) add(
+                    ThreadRow(
+                        c.getLong(0),
+                        c.getLong(1),
+                        c.getString(2).orEmpty(),
+                        c.getString(3).orEmpty(),
+                        c.getInt(4) != 0
+                    )
+                )
             }
-        }.orEmpty()
+            }.orEmpty()
+        }
         if (rows.isEmpty()) return@safe emptyList()
-        val canonical = canonicalAddresses(if (onlyId == null) null else rows.flatMap { it.recipientIds() }.toSet())
-        val unread = com.dns.sms.util.Perf.time("unreadCounts") { unreadCounts(onlyId) }
+        val canonical = com.dns.sms.util.Perf.time("canonical") {
+            canonicalAddresses(if (onlyId == null) null else rows.flatMap { it.recipientIds() }.toSet())
+        }
+        // Only conversations the provider marks unread can have unread SMS: count inside those alone
+        // (by thread, which the provider indexes) instead of filtering every SMS on the phone by "read".
+        val unreadThreads = rows.filter { !it.read }.map { it.id }
+        val unread = com.dns.sms.util.Perf.time("unreadCounts(${unreadThreads.size})") { unreadCounts(unreadThreads) }
         rows.map { r ->
             val addresses = r.recipientIds().mapNotNull(canonical::get)
             ConversationThread(
@@ -91,7 +102,13 @@ class ConversationRepository @Inject constructor(
         }
     }
 
-    private class ThreadRow(val id: Long, val date: Long, val recipients: String, val snippet: String) {
+    private class ThreadRow(
+        val id: Long,
+        val date: Long,
+        val recipients: String,
+        val snippet: String,
+        val read: Boolean
+    ) {
         fun recipientIds(): List<Long> = recipients.split(' ').mapNotNull { it.toLongOrNull() }
     }
 
@@ -102,11 +119,18 @@ class ConversationRepository @Inject constructor(
             ?.use { c -> while (c.moveToNext()) put(c.getLong(0), c.getString(1).orEmpty()) }
     }
 
-    private fun unreadCounts(onlyThread: Long?): Map<Long, Int> {
+    private fun unreadCounts(threads: List<Long>): Map<Long, Int> {
+        if (threads.isEmpty()) return emptyMap()
         val counts = HashMap<Long, Int>()
-        val thread = onlyThread?.let { " AND thread_id = $it" }.orEmpty()
-        resolver.query(Telephony.Sms.CONTENT_URI, arrayOf("thread_id"), "read = 0 AND type = ${StatusMapper.SMS_INBOX}$thread", null, null)?.use { c ->
-            while (c.moveToNext()) counts.merge(c.getLong(0), 1, Int::plus)
+        // Chunked: SQLite caps the number of terms in one statement.
+        threads.chunked(500).forEach { chunk ->
+            resolver.query(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf("thread_id"),
+                "type = ${StatusMapper.SMS_INBOX} AND thread_id IN (${chunk.joinToString(",")}) AND read = 0",
+                null,
+                null,
+            )?.use { c -> while (c.moveToNext()) counts.merge(c.getLong(0), 1, Int::plus) }
         }
         return counts
     }
@@ -154,15 +178,28 @@ class ConversationRepository @Inject constructor(
     private suspend fun searchIndexed(query: String, limit: Int): List<Message>? {
         if ((scanState.get(SmsScanner.KEY_INDEX_READY) ?: 0L) == 0L) return null
         val match = SearchQuery.ftsMatch(query) ?: return null
-        val ids = try { com.dns.sms.util.Perf.time("search.fts") { fts.search(match, limit) } } catch (_: android.database.sqlite.SQLiteException) { return null }
-        if (ids.isEmpty()) return emptyList()
-        val rows = com.dns.sms.util.Perf.time("search.load(${ids.size})") { loadSms("_id IN (${ids.joinToString(",")})", null, "date DESC") }
-        // Messages deleted outside the app are still in the index: drop them from the results and prune.
-        if (rows.size < ids.size) {
+        // Messages deleted outside the app are still in the index: hide them from now on and, if they
+        // took up the page, ask once more.
+        repeat(2) { attempt ->
+            val ids = try {
+                com.dns.sms.util.Perf.time("search.fts") { fts.search(match, limit) }
+            } catch (_: android.database.SQLException) {
+                return null
+            }
+            if (ids.isEmpty()) return emptyList()
+            val rows = com.dns.sms.util.Perf.time("search.load(${ids.size})") {
+                loadSms(
+                    "_id IN (${ids.joinToString(",")})",
+                    null,
+                    "date DESC"
+                )
+            }
+            if (rows.size == ids.size) return rows
             val alive = rows.mapTo(HashSet()) { it.id }
-            runCatching { fts.delete(ids.filter { it !in alive }) }
+            runCatching { fts.markGone(ids.filter { it !in alive }) }
+            if (attempt == 1 || ids.size < limit) return rows
         }
-        return rows
+        return null
     }
 
     private fun loadSms(selection: String, args: Array<String>?, sort: String): List<Message> =
@@ -207,17 +244,28 @@ class ConversationRepository @Inject constructor(
     }
 
     suspend fun deleteThreads(threadIds: Collection<Long>) = withContext(Dispatchers.IO) {
+        // The index can't delete by conversation, so note which messages go before they're gone.
+        val ids = safe(emptyList()) {
+            resolver.query(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf("_id"),
+                "thread_id IN (${threadIds.joinToString(",")})",
+                null,
+                null
+            )
+                ?.use { c -> buildList(c.count) { while (c.moveToNext()) add(c.getLong(0)) } }.orEmpty()
+        }
         safe(Unit) {
             threadIds.forEach { resolver.delete(ContentUris.withAppendedId(Telephony.Threads.CONTENT_URI, it), null, null) }
         }
-        runCatching { fts.deleteThreads(threadIds.toList()) }
+        runCatching { fts.markGone(ids) }
     }
 
     suspend fun deleteMessage(id: Long) = withContext(Dispatchers.IO) {
         safe(Unit) {
             resolver.delete(ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, id), null, null)
         }
-        runCatching { fts.delete(listOf(id)) }
+        runCatching { fts.markGone(listOf(id)) }
     }
 
     fun threadIdFor(addresses: Collection<String>): Long =

@@ -1,25 +1,26 @@
 package com.dns.sms.parse
 
-import com.dns.sms.data.MessageFts
-import com.dns.sms.data.MessageFtsDao
+import com.dns.sms.data.SearchIndex
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Feeds the full-text search index (inbox and sent). Re-indexing the same SMS just replaces its row,
- * so it is idempotent.
+ * Feeds the full-text search index (inbox and sent). Re-indexing the same SMS replaces it, so it is
+ * idempotent. Version 2: contentless index ([SearchIndex]); the bump rebuilds it once.
  */
 @Singleton
-class MessageIndexProcessor @Inject constructor(private val dao: MessageFtsDao) : MessageProcessor {
+class MessageIndexProcessor @Inject constructor(private val index: SearchIndex) : MessageProcessor {
     override val key: String = "index"
-    override val version: Int = 1
+    override val version: Int = 2
     override val inboxOnly: Boolean = false
 
-    override suspend fun process(sms: ScannedSms) = dao.insertAll(listOf(row(sms)))
+    override suspend fun process(sms: ScannedSms) = index.insert(listOf(row(sms)))
 
-    override suspend fun processBatch(batch: List<ScannedSms>) = dao.insertAll(batch.map(::row))
+    override suspend fun processBatch(batch: List<ScannedSms>) = index.insert(batch.map(::row))
 
-    override suspend fun clear() = dao.clear()
+    override suspend fun clear() = index.clear()
 
-    private fun row(s: ScannedSms) = MessageFts(s.id, s.body, s.address, s.threadId, s.date)
+    override suspend fun afterRebuild() = index.optimize()
+
+    private fun row(s: ScannedSms) = SearchIndex.Row(s.id, s.body, s.address)
 }

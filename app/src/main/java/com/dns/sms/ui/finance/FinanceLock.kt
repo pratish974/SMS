@@ -1,25 +1,25 @@
 package com.dns.sms.ui.finance
 
+import android.app.Activity
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+import android.hardware.biometrics.BiometricPrompt
+import android.os.CancellationSignal
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
-import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
-import androidx.biometric.BiometricPrompt
-import androidx.core.content.ContextCompat
-import androidx.fragment.app.FragmentActivity
 import com.dns.sms.R
 import com.dns.sms.settings.AppSettings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Whether balances are visible right now. In memory only (never persisted, Requirement.md section 9)
@@ -42,31 +42,33 @@ class FinanceLock @Inject constructor(private val settings: AppSettings) {
      * Finance" is on. Fails closed (BUG-3): if the phone has no usable lock or biometric, balances stay
      * masked and [onUnavailable] lets the UI send the user to set one up.
      */
-    fun reveal(activity: FragmentActivity, onUnavailable: () -> Unit) {
+    fun reveal(activity: Activity, onUnavailable: () -> Unit) {
         if (!settings.financeSecurity.value) { state.value = true; return }
-        val cipher = if (BiometricManager.from(activity).canAuthenticate(ALLOWED) == BiometricManager.BIOMETRIC_SUCCESS) unlockCipher() else null
+        // Platform prompt (minSdk 30 has everything needed): AndroidX Biometric would add AppCompat
+        // and Fragment to the APK for no gain.
+        val canAuth = activity.getSystemService(BiometricManager::class.java)
+            ?.canAuthenticate(ALLOWED) == BiometricManager.BIOMETRIC_SUCCESS
+        val cipher = if (canAuth) unlockCipher() else null
         if (cipher == null) {
             state.value = false
             onUnavailable()
             return
         }
-        val prompt = BiometricPrompt(
-            activity, ContextCompat.getMainExecutor(activity),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    // Only a Keystore-approved cipher can do this; anything else keeps balances hidden.
-                    state.value = runCatching { result.cryptoObject?.cipher?.doFinal(CHALLENGE) != null }.getOrDefault(false)
-                }
-            },
-        )
-        prompt.authenticate(
-            BiometricPrompt.PromptInfo.Builder()
-                .setTitle(activity.getString(R.string.finance_unlock_title))
-                .setSubtitle(activity.getString(R.string.finance_unlock_subtitle))
-                .setAllowedAuthenticators(ALLOWED)
-                .build(),
-            BiometricPrompt.CryptoObject(cipher),
-        )
+        BiometricPrompt.Builder(activity)
+            .setTitle(activity.getString(R.string.finance_unlock_title))
+            .setSubtitle(activity.getString(R.string.finance_unlock_subtitle))
+            .setAllowedAuthenticators(ALLOWED)
+            .build()
+            .authenticate(
+                BiometricPrompt.CryptoObject(cipher), CancellationSignal(), activity.mainExecutor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        // Only a Keystore-approved cipher can do this; anything else keeps balances hidden.
+                        state.value =
+                            runCatching { result.cryptoObject?.cipher?.doFinal(CHALLENGE) != null }.getOrDefault(false)
+                    }
+                },
+            )
     }
 
     /**

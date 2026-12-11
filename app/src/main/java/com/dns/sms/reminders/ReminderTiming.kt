@@ -1,30 +1,36 @@
 package com.dns.sms.reminders
 
+import com.dns.sms.data.Reminder
+import java.time.LocalTime
+
 /** When to notify for a reminder (pure, tested). */
 object ReminderTiming {
     private const val HOUR = 60 * 60 * 1000L
-    private const val MINUTE = 60 * 1000L
+
+    /** The due time stored for a date-only trip ([Reminder.timeKnown] false): the end of that day. */
+    val DATE_ONLY_TIME: LocalTime = LocalTime.of(23, 59)
+    private val DATE_ONLY_OFFSET_MS = DATE_ONLY_TIME.toSecondOfDay() * 1000L
+
+    private val TIMED_TRIPS = setOf("MOVIE", "BUS", "FLIGHT", "TRAIN")
 
     /**
-     * Bills: the day before. Trips and shows: 2 hours before. A date-only trip ([timeKnown] false,
-     * due at 23:59) is announced at 8 PM the evening before.
+     * Bills: the day before. Trips and shows: 2 hours before. A date-only reminder ([timeKnown]
+     * false, due at [DATE_ONLY_TIME]) is announced at 8 PM the evening before.
      */
     fun notifyAt(kind: String, dueAt: Long, timeKnown: Boolean = true): Long = when {
+        !timeKnown -> dueAt - DATE_ONLY_OFFSET_MS - 4 * HOUR // midnight of the day, minus 4 h
         kind == "BILL" -> dueAt - 24 * HOUR
-        kind == "TRAIN" && !timeKnown -> dueAt - 27 * HOUR - 59 * MINUTE
         kind in TIMED_TRIPS -> dueAt - 2 * HOUR
         else -> dueAt
     }
 
-    private val TIMED_TRIPS = setOf("MOVIE", "BUS", "FLIGHT", "TRAIN")
+    private fun notifyAt(r: Reminder): Long = notifyAt(r.kind, r.dueAt, r.timeKnown)
 
     /** The earliest notify time strictly after [after], or null. */
-    fun next(items: List<Pair<String, Long>>, after: Long, timeKnown: (Int) -> Boolean = { true }): Long? =
-        items.mapIndexed { i, (kind, due) -> notifyAt(kind, due, timeKnown(i)) }.filter { it > after }.minOrNull()
+    fun next(items: List<Reminder>, after: Long): Long? =
+        items.asSequence().map(::notifyAt).filter { it > after }.minOrNull()
 
     /** Reminders whose notify time falls in (lastFired, now]. */
-    fun <T> due(
-        items: List<T>, kindOf: (T) -> String, dueOf: (T) -> Long, lastFired: Long, now: Long,
-        timeKnownOf: (T) -> Boolean = { true },
-    ): List<T> = items.filter { val n = notifyAt(kindOf(it), dueOf(it), timeKnownOf(it)); n in (lastFired + 1)..now }
+    fun due(items: List<Reminder>, lastFired: Long, now: Long): List<Reminder> =
+        items.filter { notifyAt(it) in (lastFired + 1)..now }
 }

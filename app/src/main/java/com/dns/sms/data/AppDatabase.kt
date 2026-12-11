@@ -13,9 +13,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
     entities = [
         SenderOverride::class, MessageMeta::class, DeliveryReport::class, ThreadMeta::class,
         Account::class, FinanceTxn::class, ScanState::class, Reminder::class, ShopOrder::class, OrderEvent::class,
-        ScheduledMessage::class, MessageFts::class,
+        ScheduledMessage::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -29,7 +29,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun orderDao(): OrderDao
     abstract fun scheduledDao(): ScheduledDao
-    abstract fun messageFtsDao(): MessageFtsDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -110,6 +109,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * 2026-12-11: train status ("Chart prepared") on reminders, and the search index moves to a
+         * contentless table outside Room ([SearchIndex]): the old one kept a full second copy of every SMS.
+         * The index stage's version bump rebuilds it on the next scan.
+         */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `reminder` ADD COLUMN `status` TEXT")
+                db.execSQL("DROP TABLE IF EXISTS `message_fts`")
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -128,7 +139,17 @@ abstract class AppDatabase : RoomDatabase() {
             EncryptedDbMigrator.encryptIfPlaintext(ctx, NAME, pass)
             return Room.databaseBuilder(ctx, AppDatabase::class.java, NAME)
                 .openHelperFactory(SupportOpenHelperFactory(pass.toByteArray()))
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7,
+                    MIGRATION_7_8,
+                    MIGRATION_8_9,
+                    MIGRATION_9_10
+                )
                 .build()
         }
     }

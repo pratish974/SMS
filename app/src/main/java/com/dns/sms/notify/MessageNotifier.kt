@@ -6,28 +6,28 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.Person
-import androidx.core.app.RemoteInput
 import android.graphics.Typeface
+import android.os.Build
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.widget.RemoteViews
-import com.dns.sms.parse.Money
-import com.dns.sms.parse.TransactionAlert
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
+import androidx.core.app.RemoteInput
 import com.dns.sms.InternalLinkActivity
-import com.dns.sms.security.UrlRisk
 import com.dns.sms.R
 import com.dns.sms.classify.Category
 import com.dns.sms.classify.FolderResolver
 import com.dns.sms.classify.Folders
 import com.dns.sms.classify.OtpDetector
 import com.dns.sms.data.SenderOverrideDao
+import com.dns.sms.parse.Money
+import com.dns.sms.parse.TransactionAlert
 import com.dns.sms.receive.NotificationActionReceiver
+import com.dns.sms.security.UrlRisk
 import com.dns.sms.settings.AppSettings
 import com.dns.sms.sms.ContactNames
 import com.dns.sms.sms.ConversationRepository
@@ -75,7 +75,7 @@ class MessageNotifier @Inject constructor(
             category(thread) == Category.PROMOTIONS && !settings.notifyPromotional.value -> cancel(threadId)
             !settings.notifyDefault.value -> cancel(threadId)
             txn != null -> postTransaction(thread, latest, txn)
-            else -> postConversation(thread, incoming, thread.unread)
+            else -> postConversation(thread, incoming)
         }
     }
 
@@ -85,7 +85,8 @@ class MessageNotifier @Inject constructor(
         return FolderResolver.threadCategory(t.id, t.addresses, t.snippet, overrideMap, contacts::isSavedContact)
     }
 
-    private fun postConversation(thread: ConversationThread, incoming: List<Message>, unread: Int) {
+    private fun postConversation(thread: ConversationThread, incoming: List<Message>) {
+        val unread = thread.unread
         val me = Person.Builder().setName(ctx.getString(R.string.you)).build()
         val style = NotificationCompat.MessagingStyle(me)
             .setConversationTitle(if (thread.isGroup) thread.title else null)

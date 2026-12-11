@@ -2,13 +2,10 @@ package com.dns.sms.parse
 
 import com.dns.sms.classify.OtpDetector
 import com.dns.sms.reminders.ReminderTiming
+import org.junit.Assert.*
+import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
 class TrainTicketParserTest {
     private val ist = ZoneId.of("Asia/Kolkata")
@@ -60,6 +57,29 @@ class TrainTicketParserTest {
         assertNull(ReminderParser.parse("IRCTCI", "PNR:4448503136,TRN:16338,DOJ:01-10-26,SL,KKW-BSR,DP:N.A.,S12 44", received, ist))
         // Running-status style messages without a PNR are still ignored.
         assertNull(ReminderParser.parse("IRCTCI", "Train 12345 coach B2 berth 33 on 25 Nov 2026 07:05", received, ist))
+    }
+
+    // Status word after the route (assumed variant).
+    @Test
+    fun chartPrepared() {
+        val r = ReminderParser.parse(
+            "VM-IRCTCI",
+            "PNR:5007996984,TRN:19412,DOJ:11-12-26,3A,CDG-GNC,DP:17:55,Chart Prepared,P1-B5,42",
+            received, ist,
+        )!!
+        assertEquals(com.dns.sms.data.Reminder.STATUS_CHART_PREPARED, r.status)
+        assertEquals("CDG", r.fromCode)
+        assertEquals(at(2026, 12, 11, 17, 55), r.dueAt)
+        assertNull(ReminderParser.parse("IRCTCI", dateOnly, received, ist)!!.status)
+        // IRCTC's chart SMS puts the status first.
+        val chart = ReminderParser.parse(
+            "IRCTCI",
+            "Chart Prepared. PNR:4448503136,TRN:16338,DOJ:28-01-27,SL,KKW-BSR,DP:N.A., SNEHA BIRJE,S12 45 -IRCTC",
+            received,
+            ist,
+        )!!
+        assertEquals(com.dns.sms.data.Reminder.STATUS_CHART_PREPARED, chart.status)
+        assertEquals("S12 45", chart.seat)
     }
 
     @Test fun trainLeadTimes() {

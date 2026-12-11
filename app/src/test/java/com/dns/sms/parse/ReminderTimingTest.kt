@@ -1,5 +1,6 @@
 package com.dns.sms.parse
 
+import com.dns.sms.data.Reminder
 import com.dns.sms.reminders.ReminderTiming
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -15,13 +16,16 @@ class ReminderTimingTest {
     }
 
     @Test fun nextAndDue() {
-        val items = listOf("MANUAL" to 10 * h, "FLIGHT" to 20 * h, "BILL" to 50 * h)
+        fun r(kind: String, due: Long) =
+            Reminder(kind = kind, title = kind, detail = null, dueAt = due, sourceMessageId = null, threadId = null)
+
+        val items = listOf(r("MANUAL", 10 * h), r("FLIGHT", 20 * h), r("BILL", 50 * h))
         assertEquals(10 * h, ReminderTiming.next(items, 0))
         assertEquals(18 * h, ReminderTiming.next(items, 10 * h))
         assertNull(ReminderTiming.next(items, 30 * h))
-        val due = ReminderTiming.due(items, { it.first }, { it.second }, lastFired = 5 * h, now = 19 * h)
-        assertEquals(listOf("MANUAL", "FLIGHT"), due.map { it.first })
+        val due = ReminderTiming.due(items, lastFired = 5 * h, now = 19 * h)
+        assertEquals(listOf("MANUAL", "FLIGHT"), due.map { it.kind })
         // Never fires twice: the next window starts where this one ended.
-        assertEquals(emptyList<Pair<String, Long>>(), ReminderTiming.due(items, { it.first }, { it.second }, 19 * h, 19 * h))
+        assertEquals(emptyList<Reminder>(), ReminderTiming.due(items, 19 * h, 19 * h))
     }
 }

@@ -1,15 +1,7 @@
 package com.dns.sms.ui.reminders
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +35,13 @@ fun RemindersScreen(
     val upcoming by vm.upcoming.collectAsStateWithLifecycle()
     val orders by vm.activeOrders.collectAsStateWithLifecycle()
     val ready by vm.ready.collectAsStateWithLifecycle()
+    val askAlarms by vm.askAlarmAccess.collectAsStateWithLifecycle()
+    if (askAlarms) com.dns.sms.ui.compose.ExactTimingDialog(
+        vm.alarmAccessIntent(),
+        title = R.string.alarm_access_title,
+        body = R.string.alarm_access_body,
+        onDone = vm::alarmAccessAsked,
+    )
     Column(modifier.fillMaxSize()) {
         Text(
             stringResource(R.string.reminders_caption), Modifier.padding(horizontal = 16.dp, vertical = 4.dp),

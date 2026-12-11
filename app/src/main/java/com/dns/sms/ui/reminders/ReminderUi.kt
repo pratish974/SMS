@@ -1,48 +1,17 @@
 package com.dns.sms.ui.reminders
 
-import androidx.core.net.toUri
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DirectionsBus
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.Flight
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.ShoppingBasket
-import androidx.compose.material.icons.filled.Train
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,19 +21,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.dns.sms.R
 import com.dns.sms.data.Reminder
+import com.dns.sms.data.ShopOrder
 import com.dns.sms.security.UrlRisk
 import com.dns.sms.ui.SuspiciousAmber
 import com.dns.sms.ui.finance.TouchGuard
 import com.dns.sms.ui.textRes
-import com.dns.sms.ui.titleRes
-import com.dns.sms.data.ShopOrder
 import com.dns.sms.ui.theme.Cards
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.dns.sms.ui.titleRes
 
 val Basket = Color(0xFFFFA000)
 val BannerPurple = Color(0xFF5E35B1)
@@ -78,8 +44,7 @@ fun kindIcon(kind: String): ImageVector = when (kind) {
     else -> Icons.Filled.Event
 }
 
-fun fmt(millis: Long, pattern: String): String =
-    DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+fun fmt(millis: Long, pattern: String): String = com.dns.sms.ui.Format.pattern(millis, pattern)
 
 @Composable
 fun statusLabel(status: String): String = stringResource(
@@ -95,7 +60,7 @@ fun statusLabel(status: String): String = stringResource(
 
 @Composable
 fun ReminderCard(r: Reminder, onClick: (() -> Unit)?, onDismiss: (() -> Unit)?, dismissLabel: Int = R.string.dismiss) {
-    if (r.kind == "TRAIN" && r.ref != null) return TravelCard(r, onClick, onDismiss, dismissLabel)
+    if (r.ref != null) return TravelCard(r, onClick, onDismiss, dismissLabel)
     Row(
         Modifier.fillMaxWidth().background(Cards, RoundedCornerShape(6.dp))
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
@@ -111,7 +76,12 @@ fun ReminderCard(r: Reminder, onClick: (() -> Unit)?, onDismiss: (() -> Unit)?, 
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (onDismiss != null) IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, stringResource(R.string.dismiss)) }
+        if (onDismiss != null) IconButton(onClick = onDismiss) {
+            Icon(
+                Icons.Filled.Close,
+                stringResource(dismissLabel)
+            )
+        }
     }
 }
 
@@ -120,7 +90,7 @@ fun ReminderCard(r: Reminder, onClick: (() -> Unit)?, onDismiss: (() -> Unit)?, 
  * PNR and seat, with Share and a menu for dismiss/delete.
  */
 @Composable
-fun TravelCard(r: Reminder, onClick: (() -> Unit)?, onDismiss: (() -> Unit)?, dismissLabel: Int = R.string.dismiss) {
+private fun TravelCard(r: Reminder, onClick: (() -> Unit)?, onDismiss: (() -> Unit)?, dismissLabel: Int) {
     val ctx = LocalContext.current
     val route = if (r.fromCode != null && r.toCode != null) "${r.fromCode} → ${r.toCode}" else r.title
     val trainText = r.vehicleNo?.let { stringResource(R.string.train_number, it) }
@@ -141,6 +111,11 @@ fun TravelCard(r: Reminder, onClick: (() -> Unit)?, onDismiss: (() -> Unit)?, di
                     Column(Modifier.weight(1f)) {
                         Text(route, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         r.vehicleNo?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                        if (r.status == Reminder.STATUS_CHART_PREPARED) Text(
+                            stringResource(R.string.chart_prepared).uppercase(),
+                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                            color = androidx.compose.ui.res.colorResource(R.color.notif_credit),
+                        )
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(fmt(r.dueAt, "EEE, dd MMM"), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)

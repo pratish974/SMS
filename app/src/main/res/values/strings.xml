@@ -2,6 +2,23 @@
     <string name="app_name">SMS</string>
 
     <!-- Onboarding / disclosure (Requirement.md section 8: prominent disclosure before access). -->
+    <string name="intro_sorted_title">Your inbox, sorted</string>
+    <string name="intro_sorted_body">Personal chats, bank transactions and promotions each get their own folder,
+        automatically.
+    </string>
+    <string name="intro_reminders_title">Reminders from your SMS</string>
+    <string name="intro_reminders_body">Bills, trains, flights, buses and movies become reminders, and bank messages
+        show your balances.
+    </string>
+    <string name="intro_private_title">Your messages stay on this phone</string>
+    <string name="intro_private_body">Everything is processed on your device. Nothing is uploaded to any server.
+    </string>
+    <string name="next">Next</string>
+    <string name="get_started">Get started</string>
+    <string name="organizing_title">Organizing your messages</string>
+    <string name="organizing_body">This happens on your phone, not in the cloud.</string>
+    <string name="organizing_progress">Organizing messages (%1$d%%)</string>
+    <string name="continue_in_background">Continue in background</string>
     <string name="disclosure_title">Your messages stay on this phone</string>
     <string name="disclosure_body">To work as your SMS app, %1$s needs to read, send and receive your SMS messages, and show notifications for them. If you allow contacts, it also reads contact names and photos to label conversations.\n\nEverything is processed on this device. There are no accounts, no servers, no ads and no analytics. Message content is never shared or sold. If you turn on Google Drive backup, an encrypted copy that only you can unlock is kept in your own Drive.\n\nThe next step asks you to make %1$s your default SMS app. You can say Not now and still open the app; it will ask again next time.</string>
     <string name="accept">Accept and continue</string>
@@ -173,7 +190,18 @@
     <string name="link_lookalike_warning">Warning: this address uses look-alike characters and may imitate another site.</string>
     <string name="no_past_reminders">No past reminders</string>
     <string name="no_orders">No orders found in your SMS yet</string>
-    <string name="reminder_title_hint">What should we remind you about?</string>
+    <string name="reminder_description">Add description (max %1$d chars)</string>
+    <string name="set_date_time">Set date and time</string>
+    <string name="attach_sms">Attach SMS</string>
+    <string name="select_a_message">Select a message</string>
+    <string name="select_sms">Select SMS</string>
+    <string name="attach">Attach</string>
+    <string name="create">Create</string>
+    <string name="sms_selected">Selected</string>
+    <string name="reminder_need_title">Add a description</string>
+    <string name="reminder_need_time">Set a date and time</string>
+    <string name="reminder_time_past">Pick a time in the future</string>
+    <string name="attach_valid_sms">Attach a valid SMS. One-time passwords can\'t be used for reminders.</string>
     <string name="save">Save</string>
     <string name="status_placed">Order placed</string>
     <string name="status_dispatched">Dispatched</string>
@@ -205,6 +233,7 @@
     <string name="signature_hint">Enter a message signature</string>
     <string name="launch_folder">Default message folder on launch</string>
     <string name="last_received">Last received</string>
+    <string name="last_opened">Last opened</string>
     <string name="font_size">Font size</string>
     <string name="small">Small</string>
     <string name="normal">Normal</string>
@@ -286,6 +315,10 @@
     <string name="scheduled_failed_not_default">Set SMS as your default SMS app, then open Scheduled to send it.</string>
     <string name="scheduled_failed_send">It couldn\'t be sent. Open Scheduled to retry.</string>
     <string name="scheduled_failed_short">Not sent</string>
+    <string name="alarm_access_title">Alarm access</string>
+    <string name="alarm_access_body">Allow "Alarms &amp; reminders" so reminders and scheduled messages arrive on
+        time.
+    </string>
     <string name="exact_timing_title">Send on time?</string>
     <string name="exact_timing_body">To send scheduled messages at the exact minute, allow "Alarms &amp; reminders" for this app. Without it, they may go out a few minutes late.</string>
     <string name="allow">Allow</string>
@@ -340,6 +373,7 @@
     <string name="copy_text">Copy text</string>
     <string name="share">Share</string>
     <string name="pnr">PNR</string>
+    <string name="chart_prepared">Chart prepared</string>
     <string name="status_seats">Status/Seats</string>
     <string name="train_number">Train %1$s</string>
     <string name="copied">Copied</string>

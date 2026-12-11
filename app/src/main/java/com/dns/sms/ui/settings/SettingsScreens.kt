@@ -1,13 +1,5 @@
 package com.dns.sms.ui.settings
 
-import androidx.core.net.toUri
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.clickable
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.filled.Edit
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
@@ -15,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,48 +16,29 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
-import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.SimCard
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dns.sms.BuildConfig
 import com.dns.sms.R
-import com.dns.sms.settings.AutoBackup
-import com.dns.sms.settings.FontScale
-import com.dns.sms.settings.LaunchFolder
+import com.dns.sms.settings.*
 import com.dns.sms.settings.Retention
-import com.dns.sms.settings.SwipeAction
 import com.dns.sms.ui.messages.ConfirmDialog
 import com.dns.sms.ui.messages.swipeLabel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.util.*
 
 // Icon colours from the reference list (original icons).
 private val Green = Color(0xFF43A047)
@@ -193,6 +167,7 @@ fun GeneralSettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewMo
 @Composable
 private fun launchLabel(l: LaunchFolder) = stringResource(
     when (l) {
+        LaunchFolder.LAST_OPENED -> R.string.last_opened
         LaunchFolder.LAST_RECEIVED -> R.string.last_received
         LaunchFolder.PERSONAL -> R.string.folder_personal
         LaunchFolder.TRANSACTIONS -> R.string.folder_transactions

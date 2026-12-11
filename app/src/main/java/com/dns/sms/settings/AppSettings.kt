@@ -4,13 +4,14 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import javax.inject.Inject
+import javax.inject.Singleton
 
-enum class LaunchFolder { LAST_RECEIVED, PERSONAL, TRANSACTIONS, PROMOTIONS }
+/** LAST_OPENED: the folder you were in last time (no jump once the list loads). */
+enum class LaunchFolder { LAST_OPENED, LAST_RECEIVED, PERSONAL, TRANSACTIONS, PROMOTIONS }
 enum class FontScale(val factor: Float) { SMALL(0.9f), NORMAL(1f), LARGE(1.15f) }
 enum class SwipeAction { DELETE, MARK_READ, ARCHIVE, NONE }
 enum class AutoBackup { MANUAL, DAILY, WEEKLY, MONTHLY }
@@ -48,7 +49,7 @@ class AppSettings @Inject constructor(@ApplicationContext ctx: Context) {
 
     // General
     val signature = string("signature")
-    val launchFolder = enum("launch_folder", LaunchFolder.LAST_RECEIVED)
+    val launchFolder = enum("launch_folder", LaunchFolder.LAST_OPENED)
     val fontScale = enum("font_scale", FontScale.NORMAL)
     /** null-like "follow system" is represented by [use24hFollowSystem]. */
     val use24h = bool("use_24h", false)

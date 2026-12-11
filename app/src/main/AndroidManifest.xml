@@ -3,12 +3,14 @@
           xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Default SMS handler permissions (Requirement.md section 8). Granted via the SMS role.
-         WRITE_SMS is not a public permission any more; provider writes come with the SMS role. -->
-    <uses-permission android:name="android.permission.READ_SMS"/>
-    <uses-permission android:name="android.permission.SEND_SMS"/>
-    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
-    <uses-permission android:name="android.permission.RECEIVE_MMS"/>
-    <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH"/>
+         WRITE_SMS is not a public permission any more; provider writes come with the SMS role.
+         This is a default SMS app and uses them for its core function only (Play SMS policy), so the
+         IDE's Play-policy reminder (SmsAndCallLogPolicy) is acknowledged here. -->
+    <uses-permission android:name="android.permission.READ_SMS" tools:ignore="SmsAndCallLogPolicy"/>
+    <uses-permission android:name="android.permission.SEND_SMS" tools:ignore="SmsAndCallLogPolicy"/>
+    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:ignore="SmsAndCallLogPolicy"/>
+    <uses-permission android:name="android.permission.RECEIVE_MMS" tools:ignore="SmsAndCallLogPolicy"/>
+    <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" tools:ignore="SmsAndCallLogPolicy"/>
     <!-- Names and photos only; optional. -->
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <!-- Dual SIM: list the SIMs so the user can pick one per conversation. Asked only when tapping the SIM button. -->
@@ -19,6 +21,8 @@
     <!-- FEAT-1: on-time scheduled messages. The user grants it in system settings ("Alarms & reminders");
          without it messages may send a few minutes late. USE_EXACT_ALARM is deliberately not used. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Finance lock (platform BiometricPrompt; AndroidX Biometric used to add this for us). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <!-- Only for the encrypted Google Drive backup (Requirement.md section 2). Nothing else uses the network.
          No call-log or phone-state permissions. -->
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -130,6 +134,8 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                 <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
                 <action android:name="android.intent.action.TIME_SET"/>
+                <!-- "Alarms & reminders" granted: re-arm on the minute. -->
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
             </intent-filter>
         </receiver>
 

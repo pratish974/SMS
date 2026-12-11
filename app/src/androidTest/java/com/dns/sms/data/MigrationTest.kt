@@ -86,6 +86,16 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate9To10AddsStatus() {
+        helper.createDatabase(DB, 9).use { db ->
+            db.execSQL("INSERT INTO reminder (id, kind, title, detail, dueAt, sourceMessageId, threadId, dismissed, timeKnown) VALUES (1, 'TRAIN', 'A → B', NULL, 5, 9, 3, 0, 1)")
+        }
+        helper.runMigrationsAndValidate(DB, 10, true, AppDatabase.MIGRATION_9_10).use { db ->
+            db.query("SELECT status FROM reminder WHERE id = 1").use { c -> check(c.moveToFirst() && c.isNull(0)) }
+        }
+    }
+
+    @Test
     fun fullChain1To7() {
         helper.createDatabase(DB, 1).close()
         helper.runMigrationsAndValidate(

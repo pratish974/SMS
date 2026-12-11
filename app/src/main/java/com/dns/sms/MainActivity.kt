@@ -1,43 +1,40 @@
 package com.dns.sms
 
-import kotlinx.coroutines.flow.first
-import kotlin.time.Duration.Companion.seconds
-
-import kotlinx.coroutines.launch
-
-import androidx.lifecycle.lifecycleScope
-
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import androidx.fragment.app.FragmentActivity
 import android.view.WindowManager
-import com.dns.sms.ui.finance.FinanceLock
-import com.dns.sms.work.SmsScanWorker
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import com.dns.sms.intent.ComposeIntentParser
-import com.dns.sms.sms.ContactNames
-import com.dns.sms.sms.DefaultSmsGate
-import com.dns.sms.ui.AppNav
-import com.dns.sms.ui.AppPrefs
-import com.dns.sms.ui.NavRequest
-import com.dns.sms.ui.theme.SmsTheme
-import com.dns.sms.ui.Format
-import com.dns.sms.settings.AppSettings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
+import com.dns.sms.intent.ComposeIntentParser
+import com.dns.sms.settings.AppSettings
+import com.dns.sms.sms.ContactNames
+import com.dns.sms.sms.DefaultSmsGate
+import com.dns.sms.ui.AppNav
+import com.dns.sms.ui.AppPrefs
+import com.dns.sms.ui.Format
+import com.dns.sms.ui.NavRequest
+import com.dns.sms.ui.finance.FinanceLock
+import com.dns.sms.ui.theme.SmsTheme
+import com.dns.sms.work.SmsScanWorker
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 @AndroidEntryPoint
-class MainActivity : FragmentActivity() {
+class MainActivity : ComponentActivity() {
     @Inject lateinit var gate: DefaultSmsGate
     @Inject lateinit var prefs: AppPrefs
     @Inject lateinit var contacts: ContactNames

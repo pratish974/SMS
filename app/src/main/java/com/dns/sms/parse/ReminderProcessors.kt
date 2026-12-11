@@ -1,11 +1,7 @@
 package com.dns.sms.parse
 
 import com.dns.sms.classify.OtpDetector
-import com.dns.sms.data.OrderDao
-import com.dns.sms.data.OrderEvent
-import com.dns.sms.data.Reminder
-import com.dns.sms.data.ReminderDao
-import com.dns.sms.data.ShopOrder
+import com.dns.sms.data.*
 import com.dns.sms.reminders.ReminderScheduler
 import java.time.ZoneId
 import javax.inject.Inject
@@ -36,16 +32,17 @@ class ReminderProcessor @Inject constructor(
         // Keep the user's "dismissed" across rescans (same SMS + kind is the same reminder).
         val existing = byRef ?: dao.forMessage(sms.id, p.kind)
         // A later SMS that gives only the date (DP:N.A.) must not drop a departure time we already have.
-        val keepTime = !p.timeKnown && existing != null && existing.timeKnown && sameDay(existing.dueAt, p.dueAt)
+        val keptTime = existing?.takeIf { !p.timeKnown && it.timeKnown && sameDay(it.dueAt, p.dueAt) }
         dao.upsert(
             Reminder(
                 id = existing?.id ?: 0, kind = p.kind, title = p.title, detail = p.detail,
-                dueAt = if (keepTime) existing!!.dueAt else p.dueAt,
+                dueAt = keptTime?.dueAt ?: p.dueAt,
                 sourceMessageId = sms.id, threadId = sms.threadId, dismissed = existing?.dismissed ?: false,
                 ref = p.ref, vehicleNo = p.vehicleNo ?: existing?.vehicleNo,
                 fromCode = p.fromCode ?: existing?.fromCode, toCode = p.toCode ?: existing?.toCode,
                 // A later SMS without a seat (e.g. a time change) keeps the one we already know.
-                seat = p.seat ?: existing?.seat, timeKnown = p.timeKnown || keepTime,
+                seat = p.seat ?: existing?.seat, timeKnown = p.timeKnown || keptTime != null,
+                status = p.status ?: existing?.status,
             ),
         )
         dirty = true
