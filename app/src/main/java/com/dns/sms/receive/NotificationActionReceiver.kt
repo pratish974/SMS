@@ -3,6 +3,7 @@ package com.dns.sms.receive
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.core.app.RemoteInput
 import com.dns.sms.di.entry
 import com.dns.sms.classify.OtpDetector
@@ -15,7 +16,8 @@ import kotlinx.coroutines.withContext
 /** Reply and Mark read from a message notification. Not exported. */
 class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val threadId = intent.getLongExtra(EXTRA_THREAD_ID, -1).takeIf { it > 0 } ?: return
+        // From the data URI only (see threadUri): extras of the mutable Reply intent can be filled in by others.
+        val threadId = threadIdOf(intent.data) ?: return
         val app = context.entry()
         when (intent.action) {
             ACTION_REPLY -> {
@@ -72,7 +74,13 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_DELETE_MESSAGE = "com.dns.sms.DELETE_MESSAGE"
         const val EXTRA_MESSAGE_KIND = "message_kind"
         const val EXTRA_MESSAGE_ID = "message_id"
-        const val EXTRA_THREAD_ID = "thread_id"
         const val KEY_REPLY = "reply_text"
+        private const val SCHEME = "smsapp-notification"
+        private const val HOST = "thread"
+
+        fun threadUri(threadId: Long): Uri = Uri.Builder().scheme(SCHEME).authority(HOST).appendPath(threadId.toString()).build()
+
+        fun threadIdOf(uri: Uri?): Long? = uri?.takeIf { it.scheme == SCHEME && it.authority == HOST && it.pathSegments.size == 1 }
+            ?.lastPathSegment?.toLongOrNull()?.takeIf { it > 0 }
     }
 }

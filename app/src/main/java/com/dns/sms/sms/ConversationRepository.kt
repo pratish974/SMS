@@ -17,6 +17,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -81,13 +84,25 @@ class ConversationRepository @Inject constructor(
             }.orEmpty()
         }
         if (rows.isEmpty()) return@safe emptyList()
-        val canonical = com.dns.sms.util.Perf.time("canonical") {
-            canonicalAddresses(if (onlyId == null) null else rows.flatMap { it.recipientIds() }.toSet())
-        }
         // Only conversations the provider marks unread can have unread SMS: count inside those alone
         // (by thread, which the provider indexes) instead of filtering every SMS on the phone by "read".
         val unreadThreads = rows.filter { !it.read }.map { it.id }
-        val unread = com.dns.sms.util.Perf.time("unreadCounts(${unreadThreads.size})") { unreadCounts(unreadThreads) }
+        // Startup (perf 2026-12-12): addresses, unread counts and the contacts list don't depend on each
+        // other, so they are read at the same time; the unread count, the slowest, is also split in parts.
+        val (canonical, unread) = kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+            val canonical = async {
+                com.dns.sms.util.Perf.time("canonical") {
+                    canonicalAddresses(if (onlyId == null) null else rows.flatMap { it.recipientIds() }.toSet())
+                }
+            }
+            launch { contacts.prefetch() }
+            val unread = com.dns.sms.util.Perf.time("unreadCounts(${unreadThreads.size})") {
+                unreadThreads.chunked(unreadChunk(unreadThreads.size))
+                    .map { chunk -> async { unreadCounts(chunk) } }.awaitAll()
+                    .fold(HashMap<Long, Int>()) { acc, m -> acc.apply { putAll(m) } }
+            }
+            canonical.await() to unread
+        }
         rows.map { r ->
             val addresses = r.recipientIds().mapNotNull(canonical::get)
             ConversationThread(
@@ -118,6 +133,9 @@ class ConversationRepository @Inject constructor(
         resolver.query("content://mms-sms/canonical-addresses".toUri(), arrayOf("_id", "address"), sel, null, null)
             ?.use { c -> while (c.moveToNext()) put(c.getLong(0), c.getString(1).orEmpty()) }
     }
+
+    /** Up to [UNREAD_PARTS] parts, each within SQLite's limit on terms in one statement. */
+    private fun unreadChunk(n: Int) = ((n + UNREAD_PARTS - 1) / UNREAD_PARTS).coerceIn(1, 500)
 
     private fun unreadCounts(threads: List<Long>): Map<Long, Int> {
         if (threads.isEmpty()) return emptyMap()
@@ -279,3 +297,6 @@ class ConversationRepository @Inject constructor(
 }
 
 internal fun Cursor.getIntOr(index: Int, default: Int): Int = if (isNull(index)) default else getInt(index)
+
+/** Parallel parts for the startup unread count. */
+private const val UNREAD_PARTS = 4

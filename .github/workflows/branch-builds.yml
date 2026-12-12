@@ -6,8 +6,12 @@
 #   - mapping-*.txt                      to read crash stack traces from this build
 # and publishes them two ways:
 #   1. As a workflow artifact (Actions tab -> this run -> Artifacts), kept 30 days.
-#   2. As a rolling GitHub pre-release "<branch>-latest" (e.g. develop-latest) that always holds the
-#      newest build of that branch, so there is one fixed download link per branch.
+#   2. As a GitHub pre-release named after the app version, e.g. "SMS 1.0.2 (develop build 15)"
+#      with tag develop-v1.0.2-build.15.
+#      This repository has immutable releases on: a published release's tag and files can never be
+#      changed or reused, so every build gets its own tag. Older builds of the same branch and version
+#      are then removed from the Releases list, leaving one entry per version.
+#      (Tags start with the branch name so they never match release.yml's vX.Y.Z tags.)
 # Numbered releases (vX.Y.Z) still go through release.yml.
 #
 # Signing: uses the same repository secrets as release.yml:
@@ -25,7 +29,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # to update the "<branch>-latest" pre-release
+  contents: write # to create/update the per-version pre-release
 
 # A newer push to the same branch replaces a build that is still running.
 concurrency:
@@ -124,17 +128,24 @@ jobs:
           path: dist/*
           retention-days: 30
 
-      - name: Replace files on the "<branch>-latest" pre-release
+      - name: Publish the pre-release for this version
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.branch }}-latest
+          BRANCH: ${{ steps.version.outputs.branch }}
+          VERSION: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+          BUILD: ${{ github.run_number }}
         run: |
-          # Move the tag to this commit and drop the previous build's files.
-          git tag -f "$TAG"
-          git push -f origin "$TAG"
-          gh release delete "$TAG" --yes 2>/dev/null || true
+          TAG="$BRANCH-v$VERSION-build.$BUILD"
           gh release create "$TAG" dist/* \
             --prerelease \
             --target "$GITHUB_SHA" \
-            --title "Latest ${{ steps.version.outputs.branch }} build: ${{ steps.version.outputs.name }} (${GITHUB_SHA::7})" \
-            --notes "Automatic build of ${{ steps.version.outputs.branch }} at ${GITHUB_SHA::7}. Install the .apk on a phone; upload the .aab to Play. Numbered releases are vX.Y.Z."
+            --title "SMS $VERSION ($BRANCH build $BUILD)" \
+            --notes "Version $VERSION (versionCode $CODE), $BRANCH build $BUILD of ${GITHUB_SHA::7}. Install the .apk on a phone; upload the .aab to Play."
+          # Keep one entry per version: drop older pre-releases of this branch and version, and the old
+          # rolling "<branch>-latest" entry. Immutable releases can still be deleted; failures don't fail the build.
+          gh release list --limit 200 --json tagName,isPrerelease \
+            --jq ".[] | select(.isPrerelease) | .tagName | select(startswith(\"$BRANCH-v$VERSION-build.\") or . == \"$BRANCH-latest\")" |
+            while read -r old; do
+              [ "$old" = "$TAG" ] || gh release delete "$old" --yes || echo "::notice::Could not delete $old"
+            done

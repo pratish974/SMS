@@ -90,6 +90,9 @@ class ContactNames @Inject constructor(@param:ApplicationContext private val ctx
 
     fun isSavedContact(address: String): Boolean = nameFor(address) != null
 
+    /** Loads the contacts list now (in parallel with other startup reads) instead of on first lookup. */
+    fun prefetch() { if (granted()) directory() }
+
     private val manualInvalidations = MutableStateFlow(0)
     @Volatile private var lastGranted: Boolean? = null
 

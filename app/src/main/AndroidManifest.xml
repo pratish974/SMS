@@ -24,7 +24,7 @@
     <!-- Finance lock (platform BiometricPrompt; AndroidX Biometric used to add this for us). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <!-- Only for the encrypted Google Drive backup (Requirement.md section 2). Nothing else uses the network.
-         No call-log or phone-state permissions. -->
+         No call-log permissions; READ_PHONE_STATE (above) is only for listing SIMs. -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
     <!-- Required on purpose: a default SMS app can't send or receive without a mobile network. -->

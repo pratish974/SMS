@@ -56,8 +56,8 @@ class AppSettings @Inject constructor(@ApplicationContext ctx: Context) {
     val use24hFollowSystem = bool("use_24h_follow_system", true)
 
     // Notifications
-    val notifyDefault = bool("notify_default", true)
-    val notifyPromotional = bool("notify_promotional", false)
+    // Personal / Transactions / Promotions are Android notification channels (NotificationChannels);
+    // the old "notify_default" and "notify_promotional" keys only seed them on first creation.
     val notifyOtp = bool("notify_otp", true)
     val notifyReminders = bool("notify_reminders", true)
 

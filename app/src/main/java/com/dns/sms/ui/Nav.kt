@@ -97,10 +97,23 @@ fun AppNav(gate: DefaultSmsGate, prefs: AppPrefs, contacts: ContactNames, settin
     if (!isDefault && !promptDone) LaunchedEffect(Unit) { roleLauncher.launch(gate.requestIntent()) }
     // First time as the default SMS app: show the inbox being organized (skipped on upgrades, where
     // wasDefaultOnce is already set, and never shown twice).
-    var organizing by rememberSaveable { mutableStateOf(!prefs.organizingShown && !prefs.wasDefaultOnce) }
+    var organizing by rememberSaveable { mutableStateOf(!prefs.organizingShown && (!prefs.wasDefaultOnce || prefs.restoreStepOpen)) }
+    // Before that, once: the Google account for backups, and a restore if that account has a backup.
+    var restoreStep by rememberSaveable {
+        mutableStateOf(!prefs.restoreStepShown && (!prefs.wasDefaultOnce || prefs.restoreStepOpen))
+    }
     if (isDefault) {
         LaunchedEffect(Unit) { prefs.wasDefaultOnce = true }
         RequestRuntimePermissionsOnce(prefs, onResult = contacts::invalidate)
+        if (restoreStep) {
+            LaunchedEffect(Unit) { prefs.restoreStepOpen = true }
+            com.dns.sms.ui.onboarding.RestoreSetupScreen(onDone = {
+                prefs.restoreStepShown = true
+                prefs.restoreStepOpen = false
+                restoreStep = false
+            })
+            return
+        }
         if (organizing) {
             com.dns.sms.ui.onboarding.OrganizingScreen(onDone = { prefs.organizingShown = true; organizing = false })
             return
