@@ -4,8 +4,8 @@ agp = "9.1.1"
 # metadata reader, and this AGP's lint misreads 2.5 code (false Recycle / Flow errors). Move together
 # with a Hilt release that supports 2.5 and a newer AGP.
 #noinspection NewerVersionAvailable,GradleDependency
-kotlin = "2.4.21"
-ksp = "2.3.14"
+kotlin = "2.5.0"
+ksp = "2.3.15"
 coreKtx = "1.19.1"
 activityCompose = "1.13.0"
 composeBom = "2026.12.00"
