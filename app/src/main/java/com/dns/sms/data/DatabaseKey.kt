@@ -43,7 +43,7 @@ object DatabaseKey {
             }
             onLost()
             deleteAlias()
-            sp.edit(commit = true) { clear() }
+            sp.edit(commit = true) { clear() } // also drops DatabaseFastKey's raw key
         }
         val raw = ByteArray(32).also { SecureRandom().nextBytes(it) }
         val pass = Base64.encodeToString(raw, Base64.NO_WRAP)
@@ -53,6 +53,10 @@ object DatabaseKey {
         check(sp.getString(KEY, null) == wrapped) { "could not store database key" }
         return pass
     }
+
+    /** For [DatabaseFastKey]: the same Keystore wrapping as the passphrase. */
+    internal fun wrapRaw(plain: String): String = wrap(plain)
+    internal fun unwrapRaw(stored: String): String = unwrap(stored)
 
     private fun isPermanent(e: Throwable): Boolean =
         e is KeyPermanentlyInvalidatedException || e is UnrecoverableKeyException || e is AEADBadTagException

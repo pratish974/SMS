@@ -32,7 +32,8 @@ class SmsApp : Application(), Configuration.Provider {
         // the activity, and keep WorkManager's own database setup off the main thread too.
         com.dns.sms.util.Perf.log("app onCreate")
         Thread({
-            runCatching { com.dns.sms.data.AppDatabase.get(this).openHelper.writableDatabase }
+            val db = com.dns.sms.util.Perf.time("db.build") { runCatching { com.dns.sms.data.AppDatabase.get(this) }.getOrNull() }
+            com.dns.sms.util.Perf.time("db.firstOpen") { runCatching { db?.openHelper?.writableDatabase } }
             com.dns.sms.util.Perf.log("db open")
             if (gate.isDefaultNow()) runCatching {
                 kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(10.seconds) { folders.get().observe().first() } }

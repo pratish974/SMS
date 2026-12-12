@@ -14,6 +14,20 @@
     <string name="intro_private_body">Everything is processed on your device. Nothing is uploaded to any server.
     </string>
     <string name="next">Next</string>
+    <string name="skip">Skip</string>
+    <string name="try_again">Try again</string>
+    <string name="select_account">Select account</string>
+    <string name="google_account">Google account</string>
+    <string name="google_account_hint">Choose the account for backup and restore</string>
+    <string name="restore_setup_body">Select the Google account you use for backups. If it has a backup of your messages on Google Drive, you can restore it now. Backups are encrypted and only this app can read them.</string>
+    <string name="restore_setup_checking">Looking for a backup…</string>
+    <string name="restore_setup_found">Backup found</string>
+    <string name="restore_setup_found_body">Last backed up %1$s (%2$s). Restoring runs in the background and keeps the messages already on this phone.</string>
+    <string name="restore_setup_restore">Restore</string>
+    <string name="restore_setup_none">No backup found</string>
+    <string name="restore_setup_none_body">This Google account has no backup from this app yet. You can turn on backups later in Settings.</string>
+    <string name="restore_setup_failed">Couldn\'t reach Google Drive</string>
+    <string name="restore_setup_failed_body">Check your connection and try again, or skip and set up backups later in Settings.</string>
     <string name="get_started">Get started</string>
     <string name="organizing_title">Organizing your messages</string>
     <string name="organizing_body">This happens on your phone, not in the cloud.</string>
@@ -249,8 +263,9 @@
     <string name="three_days">3 days</string>
     <string name="one_week">1 week</string>
     <string name="one_month">1 month</string>
-    <string name="notify_default">Show default notifications</string>
-    <string name="notify_promo">Show promotional SMS notifications</string>
+    <string name="notify_personal">Personal SMS notifications</string>
+    <string name="notify_transactions">Transaction SMS notifications</string>
+    <string name="notify_promotions">Promotional SMS notifications</string>
     <string name="notify_otp">Show OTP SMS notifications</string>
     <string name="otp_delete_after_copy">Delete OTP after copying</string>
     <string name="otp_delete_after_copy_desc">When you tap Copy on an OTP notification</string>
@@ -328,7 +343,14 @@
     <string name="mms_unsupported_body">Someone sent you an MMS (picture or group message). This app can\'t receive MMS yet.</string>
 
     <!-- Notifications -->
-    <string name="channel_messages">Messages</string>
+    <string name="channel_messages">Other messages</string>
+    <string name="channel_group_sections">Messages by section</string>
+    <string name="channel_personal">Personal</string>
+    <string name="channel_personal_desc">SMS from people and other personal conversations.</string>
+    <string name="channel_transactions">Transactions</string>
+    <string name="channel_transactions_desc">Bank, payment, bill and order SMS. Amounts are hidden on the lock screen.</string>
+    <string name="channel_promotions">Promotions</string>
+    <string name="channel_promotions_desc">Offers and marketing SMS. Off by default.</string>
     <string name="channel_otp">One-time codes</string>
     <string name="channel_otp_desc">Verification codes. Hidden on the lock screen.</string>
     <string name="channel_reminders">Reminders</string>

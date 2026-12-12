@@ -137,8 +137,16 @@ abstract class AppDatabase : RoomDatabase() {
             // If the key can never be recovered the old encrypted file is unreadable: start fresh.
             val pass = DatabaseKey.passphrase(ctx, onLost = { ctx.deleteDatabase(NAME) })
             EncryptedDbMigrator.encryptIfPlaintext(ctx, NAME, pass)
+            val file = ctx.getDatabasePath(NAME)
+            // The pre-derived key opens the file without SQLCipher's slow key derivation; without one
+            // (first start, or the file was replaced) the passphrase is used and the key is derived
+            // in the background for next time.
+            val key = DatabaseFastKey.keyFor(ctx, file) ?: run {
+                Thread({ if (file.exists()) DatabaseFastKey.prepare(ctx, file, pass) }, "db-fast-key").start()
+                pass.toByteArray()
+            }
             return Room.databaseBuilder(ctx, AppDatabase::class.java, NAME)
-                .openHelperFactory(SupportOpenHelperFactory(pass.toByteArray()))
+                .openHelperFactory(SupportOpenHelperFactory(key))
                 .addMigrations(
                     MIGRATION_1_2,
                     MIGRATION_2_3,

@@ -45,6 +45,19 @@ class AppPrefs @Inject constructor(@ApplicationContext ctx: Context) {
         get() = sp.getBoolean(KEY_INTRO_SEEN, false)
         set(v) = sp.edit { putBoolean(KEY_INTRO_SEEN, v) }
 
+    /** The first-run "Restore your messages" step was shown (answered or skipped): never again. */
+    var restoreStepShown: Boolean
+        get() = sp.getBoolean(KEY_RESTORE_STEP_SHOWN, false)
+        set(v) = sp.edit { putBoolean(KEY_RESTORE_STEP_SHOWN, v) }
+
+    /**
+     * The restore step has been opened but not finished. Kept on disk because the account chooser or
+     * Google's sign-in can take long enough for Android to end the app; it then comes back to the step.
+     */
+    var restoreStepOpen: Boolean
+        get() = sp.getBoolean(KEY_RESTORE_STEP_OPEN, false)
+        set(v) = sp.edit { putBoolean(KEY_RESTORE_STEP_OPEN, v) }
+
     /** "Organizing your messages" was shown (or wasn't needed): never again after the first time. */
     var organizingShown: Boolean
         get() = sp.getBoolean(KEY_ORGANIZING_SHOWN, false)
@@ -53,6 +66,8 @@ class AppPrefs @Inject constructor(@ApplicationContext ctx: Context) {
     private companion object {
         const val KEY_INTRO_SEEN = "intro_seen"
         const val KEY_ORGANIZING_SHOWN = "organizing_shown"
+        const val KEY_RESTORE_STEP_SHOWN = "restore_step_shown"
+        const val KEY_RESTORE_STEP_OPEN = "restore_step_open"
         const val KEY_ASKED_ALARMS = "asked_alarm_access"
         const val KEY_LAST_FOLDER = "last_folder"
         const val KEY_ACCEPTED = "disclosure_accepted"

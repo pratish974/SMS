@@ -39,6 +39,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.*
+import com.dns.sms.notify.MessageNotifier
+import com.dns.sms.notify.NotificationChannels
 
 // Icon colours from the reference list (original icons).
 private val Green = Color(0xFF43A047)
@@ -214,14 +216,22 @@ fun MessageRulesScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel
 fun NotificationSettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val ctx = LocalContext.current
     val s = vm.settings
-    val def by s.notifyDefault.flow.collectAsStateWithLifecycle()
-    val promo by s.notifyPromotional.flow.collectAsStateWithLifecycle()
+    // Section switches mirror Android's per-channel switches; re-read when coming back from there.
+    var resumed by remember { mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { resumed++; onPauseOrDispose { } }
     val otp by s.notifyOtp.flow.collectAsStateWithLifecycle()
     val rem by s.notifyReminders.flow.collectAsStateWithLifecycle()
     val otpDelete by s.deleteOtpAfterCopy.flow.collectAsStateWithLifecycle()
     SettingsScaffold(stringResource(R.string.notifications), onBack) {
-        SwitchRow(stringResource(R.string.notify_default), def) { s.notifyDefault.value = it }
-        SwitchRow(stringResource(R.string.notify_promo), promo) { s.notifyPromotional.value = it }
+        listOf(
+            MessageNotifier.CHANNEL_PERSONAL to R.string.notify_personal,
+            MessageNotifier.CHANNEL_TRANSACTIONS to R.string.notify_transactions,
+            MessageNotifier.CHANNEL_PROMOTIONS to R.string.notify_promotions,
+        ).forEach { (channel, label) ->
+            val on = remember(resumed) { NotificationChannels.isEnabled(ctx, channel) }
+            // Android lets only the user turn a channel on or off: open its page in system settings.
+            SwitchRow(stringResource(label), on) { ctx.startActivity(NotificationChannels.settingsIntent(ctx, channel)) }
+        }
         SwitchRow(stringResource(R.string.notify_otp), otp) { s.notifyOtp.value = it }
         SwitchRow(stringResource(R.string.otp_delete_after_copy), otpDelete, subtitle = stringResource(R.string.otp_delete_after_copy_desc)) { s.deleteOtpAfterCopy.value = it }
         SwitchRow(stringResource(R.string.notify_reminders), rem) { s.notifyReminders.value = it }

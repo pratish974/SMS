@@ -88,6 +88,9 @@ fun ConversationListScreen(
         return
     }
     val threads = com.dns.sms.classify.ThreadList.unreadOnly(all, unreadOnly)
+    // Startup metric: the inbox list has been drawn ("Fully drawn" in logcat / Play vitals).
+    val activity = androidx.activity.compose.LocalActivity.current
+    LaunchedEffect(Unit) { withFrameNanos { }; activity?.reportFullyDrawn() }
     // Perf (debug builds): time from tapping the folder until its list has been drawn once.
     if (com.dns.sms.util.Perf.ENABLED) LaunchedEffect(folder) {
         withFrameNanos { }

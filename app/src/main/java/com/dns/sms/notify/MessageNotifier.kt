@@ -70,12 +70,16 @@ class MessageNotifier @Inject constructor(
 
         val otp = OtpDetector.extract(latest.body)
         val txn = if (otp == null) TransactionAlert.from(latest.address.orEmpty(), latest.body) else null
+        if (otp != null) {
+            if (settings.notifyOtp.value) postOtp(thread, latest, otp) else cancel(threadId)
+            return
+        }
+        // Each section has its own channel; the user turns sections on or off in Android's settings.
+        val channel = NotificationChannels.forCategory(category(thread))
         when {
-            otp != null -> if (settings.notifyOtp.value) postOtp(thread, latest, otp) else cancel(threadId)
-            category(thread) == Category.PROMOTIONS && !settings.notifyPromotional.value -> cancel(threadId)
-            !settings.notifyDefault.value -> cancel(threadId)
-            txn != null -> postTransaction(thread, latest, txn)
-            else -> postConversation(thread, incoming)
+            !NotificationChannels.isEnabled(ctx, channel) -> cancel(threadId)
+            txn != null -> postTransaction(thread, latest, txn, channel)
+            else -> postConversation(thread, incoming, channel)
         }
     }
 
@@ -85,7 +89,7 @@ class MessageNotifier @Inject constructor(
         return FolderResolver.threadCategory(t.id, t.addresses, t.snippet, overrideMap, contacts::isSavedContact)
     }
 
-    private fun postConversation(thread: ConversationThread, incoming: List<Message>) {
+    private fun postConversation(thread: ConversationThread, incoming: List<Message>, channel: String) {
         val unread = thread.unread
         val me = Person.Builder().setName(ctx.getString(R.string.you)).build()
         val style = NotificationCompat.MessagingStyle(me)
@@ -98,7 +102,7 @@ class MessageNotifier @Inject constructor(
         // A long-lived conversation shortcut puts this in Android's "Conversations" section (priority,
         // bubbles, per-conversation settings).
         val shortcutId = shortcuts.publish(thread)
-        val n = NotificationCompat.Builder(ctx, CHANNEL_MESSAGES)
+        val n = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setStyle(style)
             // "5 new messages" in the header once there are more unread than the two shown.
@@ -107,7 +111,7 @@ class MessageNotifier @Inject constructor(
             .apply { shortcutId?.let { setShortcutId(it); setLocusId(androidx.core.content.LocusIdCompat(it)) } }
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion(CHANNEL_MESSAGES, R.string.new_message))
+            .setPublicVersion(publicVersion(channel, R.string.new_message))
             .setContentIntent(openThreadIntent(thread.id))
             .setAutoCancel(true)
             .addAction(replyAction(thread.id))
@@ -159,7 +163,7 @@ class MessageNotifier @Inject constructor(
      * "+ ₹ 200 IMPS" in green when it arrived, "From/To <bank> <account>" below, and a bank icon.
      * Expanded: Mark read and Balance (opens the Finance tab, which keeps its own lock).
      */
-    private fun postTransaction(thread: ConversationThread, m: Message, t: TransactionAlert) {
+    private fun postTransaction(thread: ConversationThread, m: Message, t: TransactionAlert, channel: String) {
         val sign = if (t.debit) "- " else "+ "
         val amount = sign + Money.formatInr(t.amount)
         val title = SpannableStringBuilder(amount).apply {
@@ -181,7 +185,7 @@ class MessageNotifier @Inject constructor(
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ),
         ).build()
-        val n = NotificationCompat.Builder(ctx, CHANNEL_MESSAGES)
+        val n = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(sub)
@@ -190,7 +194,7 @@ class MessageNotifier @Inject constructor(
             .setCustomHeadsUpContentView(view)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion(CHANNEL_MESSAGES, R.string.new_message))
+            .setPublicVersion(publicVersion(channel, R.string.new_message))
             .setContentIntent(openThreadIntent(thread.id))
             .setWhen(m.dateMillis)
             .setAutoCancel(true)
@@ -265,6 +269,9 @@ class MessageNotifier @Inject constructor(
 
     companion object {
         const val CHANNEL_MESSAGES = "messages"
+        const val CHANNEL_PERSONAL = "personal"
+        const val CHANNEL_TRANSACTIONS = "transactions"
+        const val CHANNEL_PROMOTIONS = "promotions"
         const val CHANNEL_OTP = "otp"
         const val CHANNEL_REMINDERS = "reminders"
         private const val TAG = "thread"
