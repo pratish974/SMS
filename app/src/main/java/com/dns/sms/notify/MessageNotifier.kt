@@ -208,7 +208,7 @@ class MessageNotifier @Inject constructor(
     private fun messageIntent(action: String, threadId: Long, m: Message): PendingIntent = PendingIntent.getBroadcast(
         ctx, (threadId.toInt() * 4) + (action.hashCode() and 3),
         Intent(ctx, NotificationActionReceiver::class.java).setAction(action).setPackage(ctx.packageName)
-            .putExtra(NotificationActionReceiver.EXTRA_THREAD_ID, threadId)
+            .setData(NotificationActionReceiver.threadUri(threadId))
             .putExtra(NotificationActionReceiver.EXTRA_MESSAGE_KIND, m.kind.name)
             .putExtra(NotificationActionReceiver.EXTRA_MESSAGE_ID, m.id),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -259,8 +259,10 @@ class MessageNotifier @Inject constructor(
     /** Reply must be mutable (RemoteInput fills in the text); it is explicit to our non-exported receiver. */
     private fun actionIntent(action: String, threadId: Long, mutable: Boolean): PendingIntent = PendingIntent.getBroadcast(
         ctx, threadId.toInt(),
+        // The conversation rides in the data URI, not an extra: a fill-in (RemoteInput, or anyone else who
+        // holds this mutable PendingIntent) can add or overwrite extras, but not data that is already set.
         Intent(ctx, NotificationActionReceiver::class.java).setAction(action).setPackage(ctx.packageName)
-            .putExtra(NotificationActionReceiver.EXTRA_THREAD_ID, threadId),
+            .setData(NotificationActionReceiver.threadUri(threadId)),
         // S16: the reply must stay mutable for RemoteInput; it is also one-shot (the notification is
         // replaced after each reply) and package-locked.
         (if (mutable) PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_ONE_SHOT else PendingIntent.FLAG_IMMUTABLE) or
