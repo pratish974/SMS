@@ -64,6 +64,9 @@ android {
             isShrinkResources = true
             // FEAT-2: phones only. x86/x86_64 native libs (13 MB of SQLCipher) exist only for emulators.
             // Play App Bundles (./gradlew bundleRelease) already deliver one ABI per device.
+            // Play Console "upload debug symbols" warning: not fixable here. The only native libraries
+            // (SQLCipher, androidx.graphics.path) ship already stripped by their publishers, so there are
+            // no symbols to extract; debugSymbolLevel produces nothing (checked 2026-12-12).
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
