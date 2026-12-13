@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -54,7 +55,14 @@ class MainActivity : ComponentActivity() {
             kotlinx.coroutines.withTimeoutOrNull(1.seconds) { folders.get().observe().first() }
             ready = true
         }
-        enableEdgeToEdge()
+        // Dark-only app: light icons on transparent bars. With 3-button navigation Android otherwise
+        // paints a light, translucent scrim behind the buttons (following the phone's light theme);
+        // now the app shows through like with gesture navigation, and the buttons stay white.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        window.isNavigationBarContrastEnforced = false
         // Recents thumbnail never shows message text; screenshots stay allowed (Finance uses FLAG_SECURE).
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         setContent {

@@ -1,5 +1,14 @@
 package com.dns.sms.ui.conversation
 
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import com.dns.sms.ui.AppMenuItem
+import com.dns.sms.ui.AppMenu
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -23,7 +32,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,8 +53,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -150,19 +164,47 @@ fun ConversationScreen(onBack: () -> Unit, onForward: (String) -> Unit = {}, vm:
         val live = messages?.mapTo(HashSet()) { it.key } ?: return@LaunchedEffect
         selectedKeys = MessageSelection.retain(selectedKeys, live)
     }
-    androidx.activity.compose.BackHandler(enabled = selecting) { selectedKeys = emptySet() }
-    val toggle: (Message) -> Unit = { m -> selectedKeys = MessageSelection.toggle(selectedKeys, m.key) }
-    val clearSelection = { selectedKeys = emptySet() }
-    val selectedText = { MessageSelection.joinText(selectedMessages, { it.dateMillis }, { it.body }) }
+    // Tap a bubble: a strip of actions for that one message (reference 2026-12-12). Key of that message, or null.
+    var actionsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(messages) { if (actionsFor != null && messages?.none { it.key == actionsFor } == true) actionsFor = null }
+    androidx.activity.compose.BackHandler(enabled = selecting || actionsFor != null) { selectedKeys = emptySet(); actionsFor = null }
+    val toggle: (Message) -> Unit = { m -> actionsFor = null; selectedKeys = MessageSelection.toggle(selectedKeys, m.key) }
+    val clearSelection = { selectedKeys = emptySet(); actionsFor = null }
+    val textOf = { ms: List<Message> -> MessageSelection.joinText(ms, { it.dateMillis }, { it.body }) }
     var movingMessages by remember { mutableStateOf<List<Message>?>(null) }
     var deletingMessages by remember { mutableStateOf<List<Message>?>(null) }
     var detailsFor by remember { mutableStateOf<List<Message>?>(null) }
     // A one-time code must not leave the app by accident: copy/share/forward asks first (scam victims are talked into this).
     var pendingOtpAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var pendingSensitive by remember { mutableStateOf<Set<SensitiveText.Kind>>(emptySet()) }
-    val guardOtp: (() -> Unit) -> Unit = { action ->
-        if (selectedMessages.any { !it.outgoing && OtpDetector.extract(it.body) != null }) pendingOtpAction = action else action()
+    val guardOtp: (List<Message>, () -> Unit) -> Unit = { ms, action ->
+        if (ms.any { !it.outgoing && OtpDetector.extract(it.body) != null }) pendingOtpAction = action else action()
     }
+    // Shared by the selection bar and the tap strip; each works on the messages it is given.
+    val copy: (List<Message>) -> Unit = { ms ->
+        guardOtp(ms) {
+            ctx.getSystemService(android.content.ClipboardManager::class.java)
+                .setPrimaryClip(android.content.ClipData.newPlainText(res.getString(R.string.message_clip_label), textOf(ms)))
+            if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, R.string.copied, Toast.LENGTH_SHORT).show()
+            clearSelection()
+        }
+    }
+    val star: (List<Message>) -> Unit = { ms ->
+        val on = MessageSelection.shouldStar(ms.map { messageMeta[it.key]?.starred == true })
+        ms.forEach { vm.setStarred(it, on) }
+        clearSelection()
+    }
+    val forward: (List<Message>) -> Unit = { ms -> guardOtp(ms) { val text = textOf(ms); clearSelection(); onForward(text) } }
+    val addReminder: (List<Message>) -> Unit = { ms ->
+        // Newest message is the source; its due date (if the SMS has one) is the starting time.
+        val m = ms.last()
+        clearSelection()
+        pickDateTime(ctx, vm.suggestedReminderAt(m)) { at ->
+            vm.addReminder(m, previewText(m.body).ifEmpty { thread?.title.orEmpty() }, at)
+            Toast.makeText(ctx, R.string.reminder_added, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val showDetails: (List<Message>) -> Unit = { ms -> detailsFor = ms; clearSelection() }
     pendingOtpAction?.let { action -> ShareOtpDialog(onContinue = { pendingOtpAction = null; action() }, onCancel = { pendingOtpAction = null }) }
     if (pendingSensitive.isNotEmpty()) SensitiveSendDialog(
         pendingSensitive, onSend = { pendingSensitive = emptySet(); vm.send() }, onCancel = { pendingSensitive = emptySet() },
@@ -170,23 +212,15 @@ fun ConversationScreen(onBack: () -> Unit, onForward: (String) -> Unit = {}, vm:
     val onSelectionMenu: (MessageSelection.MenuItem) -> Unit = { item ->
         val ms = selectedMessages
         when (item) {
-            MessageSelection.MenuItem.SHARE -> guardOtp {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, selectedText())
+            MessageSelection.MenuItem.SHARE -> guardOtp(ms) {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, textOf(ms))
                 clearSelection()
                 try { ctx.startActivity(Intent.createChooser(send, res.getString(R.string.share))) } catch (_: ActivityNotFoundException) { }
             }
             MessageSelection.MenuItem.MOVE -> movingMessages = ms
-            MessageSelection.MenuItem.ADD_REMINDER -> {
-                // Newest selected message is the source; its due date (if the SMS has one) is the starting time.
-                val m = ms.last()
-                clearSelection()
-                pickDateTime(ctx, vm.suggestedReminderAt(m)) { at ->
-                    vm.addReminder(m, previewText(m.body).ifEmpty { thread?.title.orEmpty() }, at)
-                    Toast.makeText(ctx, R.string.reminder_added, Toast.LENGTH_SHORT).show()
-                }
-            }
-            MessageSelection.MenuItem.FORWARD -> guardOtp { val text = selectedText(); clearSelection(); onForward(text) }
-            MessageSelection.MenuItem.DETAILS -> { detailsFor = ms; clearSelection() }
+            MessageSelection.MenuItem.ADD_REMINDER -> addReminder(ms)
+            MessageSelection.MenuItem.FORWARD -> forward(ms)
+            MessageSelection.MenuItem.DETAILS -> showDetails(ms)
         }
     }
     val toastMoved: (Category?) -> Unit = { c ->
@@ -196,6 +230,12 @@ fun ConversationScreen(onBack: () -> Unit, onForward: (String) -> Unit = {}, vm:
     LaunchedEffect(Unit) { vm.errors.collect { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() } }
     // Mark read on open and whenever new messages arrive while the screen is visible.
     LaunchedEffect(messages?.size) { if (messages != null) vm.markRead() }
+
+    val listState = rememberLazyListState()
+    // The strip belongs to the spot that was tapped: scrolling away closes it.
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { if (it) actionsFor = null }
+    }
 
     // Tapjacking: ignore taps arriving through another app's overlay (covers Send).
     TouchGuard()
@@ -208,19 +248,8 @@ fun ConversationScreen(onBack: () -> Unit, onForward: (String) -> Unit = {}, vm:
                 onClose = clearSelection,
                 onSelectAll = { selectedKeys = MessageSelection.selectAll(selectedKeys, messages.orEmpty().map { it.key }) },
                 onDelete = { deletingMessages = selectedMessages },
-                onCopy = {
-                    guardOtp {
-                        ctx.getSystemService(android.content.ClipboardManager::class.java)
-                            .setPrimaryClip(android.content.ClipData.newPlainText(res.getString(R.string.message_clip_label), selectedText()))
-                        if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, R.string.copied, Toast.LENGTH_SHORT).show()
-                        clearSelection()
-                    }
-                },
-                onStar = {
-                    val star = MessageSelection.shouldStar(selectedMessages.map { messageMeta[it.key]?.starred == true })
-                    selectedMessages.forEach { vm.setStarred(it, star) }
-                    clearSelection()
-                },
+                onCopy = { copy(selectedMessages) },
+                onStar = { star(selectedMessages) },
                 onMenu = onSelectionMenu,
             ) else Header(
                 thread, flags, onBack,
@@ -284,6 +313,21 @@ fun ConversationScreen(onBack: () -> Unit, onForward: (String) -> Unit = {}, vm:
             selecting = selecting,
             onLongClick = toggle,
             onClick = toggle,
+            onTap = { m -> actionsFor = if (actionsFor == m.key) null else m.key },
+            state = listState,
+            actionsFor = actionsFor,
+            actionStrip = { m ->
+                val one = listOf(m)
+                MessageActionStrip(
+                    starred = messageMeta[m.key]?.starred == true,
+                    onCopy = { copy(one) },
+                    onForward = { forward(one) },
+                    onReminder = { addReminder(one) },
+                    onStar = { star(one) },
+                    onSelect = { actionsFor = null; selectedKeys = setOf(m.key) },
+                    onInfo = { showDetails(one) },
+                )
+            },
         )
     }
 
@@ -411,30 +455,32 @@ private fun Header(
             IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, stringResource(R.string.delete_conversation)) }
             Box {
                 IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options)) }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.move_to)) },
+                AppMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
+                    AppMenuItem(
+                        stringResource(R.string.move_to), Icons.AutoMirrored.Outlined.DriveFileMove,
                         onClick = { menuOpen = false; onMove() },
                         enabled = thread != null,
                     )
                     val pinned = flags?.pinned == true
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (pinned) R.string.unpin_chat else R.string.pin_chat)) },
+                    AppMenuItem(
+                        stringResource(if (pinned) R.string.unpin_chat else R.string.pin_chat), Icons.Outlined.PushPin,
                         onClick = { menuOpen = false; onPin(!pinned) },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (muted) R.string.unmute else R.string.mute)) },
+                    AppMenuItem(
+                        stringResource(if (muted) R.string.unmute else R.string.mute),
+                        if (muted) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff,
                         onClick = { menuOpen = false; onMute(!muted) },
                     )
                     val archived = flags?.archived == true
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (archived) R.string.unarchive else R.string.archive)) },
+                    AppMenuItem(
+                        stringResource(if (archived) R.string.unarchive else R.string.archive),
+                        if (archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
                         onClick = { menuOpen = false; onArchive(!archived) },
                     )
                     if (thread != null && !thread.isGroup) {
                         val blocked = flags?.blocked == true
-                        DropdownMenuItem(
-                            text = { Text(stringResource(if (blocked) R.string.unblock else R.string.block)) },
+                        AppMenuItem(
+                            stringResource(if (blocked) R.string.unblock else R.string.block), Icons.Outlined.Block,
                             onClick = { menuOpen = false; if (blocked) onUnblock() else onBlock() },
                         )
                     }
@@ -463,6 +509,10 @@ private fun Bubble(
     selected: Boolean = false,
     selecting: Boolean = false,
     onClick: () -> Unit = {},
+    /** Tap outside selection mode: show or hide this message's action strip. */
+    onTap: () -> Unit = {},
+    /** The action strip, drawn above the bubble while it is open (reference 2026-12-12). */
+    actions: (@Composable () -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     val out = m.outgoing
@@ -490,6 +540,7 @@ private fun Bubble(
         Modifier.fillMaxWidth().padding(start = if (out) 48.dp else 0.dp, end = if (out) 0.dp else 48.dp),
         horizontalAlignment = if (out) Alignment.End else Alignment.Start,
     ) {
+        actions?.let { Box(Modifier.padding(bottom = 4.dp)) { it() } }
         Surface(
             color = if (selected) SelectedBubble else if (out) BubbleOut else BubbleIn,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -497,7 +548,8 @@ private fun Bubble(
             modifier = Modifier.widthIn(max = 300.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .combinedClickable(
-                    onClick = { if (selecting) onClick() },
+                    onClick = { if (selecting) onClick() else onTap() },
+                    onClickLabel = stringResource(R.string.show_message_actions),
                     onLongClick = onLongClick,
                     onLongClickLabel = stringResource(R.string.select_message),
                 ),
@@ -582,7 +634,13 @@ private fun DeliveryLine(m: Message, onRetry: () -> Unit) {
     }
 }
 
-/** The scrolling message history (newest at the bottom). Shared with the New message preview. */
+/**
+ * The scrolling message history (newest at the bottom). Shared with the New message preview.
+ *
+ * Follows the newest message like a chat app: a message you send always scrolls into view, and a
+ * received one does when you were already at the bottom (reading older messages is not interrupted).
+ * Keyed on the newest message, so Load earlier (which adds at the far end) never scrolls.
+ */
 @Composable
 fun MessageList(
     list: List<Message>,
@@ -595,9 +653,35 @@ fun MessageList(
     isSelected: (Message) -> Boolean = { false },
     selecting: Boolean = false,
     onClick: (Message) -> Unit = {},
+    /** Tap outside selection mode (opens the action strip). */
+    onTap: (Message) -> Unit = {},
+    state: LazyListState = rememberLazyListState(),
+    /** Key of the message showing its action strip (tap a bubble), or null. */
+    actionsFor: String? = null,
+    actionStrip: @Composable (Message) -> Unit = {},
 ) {
     val items = remember(list) { Timeline.build(list, { it.dateMillis }, ZoneId.systemDefault()).asReversed() }
-    LazyColumn(modifier, reverseLayout = true, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    val newest = items.firstNotNullOfOrNull { if (it is TimelineItem.Entry) it.value else null }
+    val atBottom = { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset < BOTTOM_SLOP_PX }
+    // Read while composing, before the new row is laid out (the list then keeps the old bottom row in
+    // place, which is why a new message used to land out of view). Not observed: no recomposing on scroll.
+    val wasAtBottom = remember(newest?.key) { Snapshot.withoutReadObservation(atBottom) }
+    var lastNewest by remember { mutableStateOf(newest?.key) }
+    LaunchedEffect(newest?.key) {
+        val m = newest ?: return@LaunchedEffect
+        if (m.key != lastNewest && (m.outgoing || wasAtBottom)) state.animateScrollToItem(0)
+        lastNewest = m.key
+    }
+    // Keyboard opening shrinks the list from the bottom; keep the last message above the composer.
+    val imeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(imeVisible) { if (imeVisible && Snapshot.withoutReadObservation(atBottom)) state.scrollToItem(0) }
+    LazyColumn(
+        modifier, state = state, reverseLayout = true,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        // Breathing room above the composer (and under the top bar) like the reference app, also when
+        // the quick replies are hidden while typing.
+        contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp),
+    ) {
         items(items, key = { item ->
             when (item) {
                 is TimelineItem.DateSeparator -> "d-${item.date}"
@@ -614,6 +698,8 @@ fun MessageList(
                     selected = isSelected(item.value),
                     selecting = selecting,
                     onClick = { onClick(item.value) },
+                    onTap = { onTap(item.value) },
+                    actions = if (item.value.key == actionsFor) { { actionStrip(item.value) } } else null,
                 )
             }
         }
@@ -622,6 +708,9 @@ fun MessageList(
         }
     }
 }
+
+/** Scroll offset (px) still counted as "at the bottom": a partly scrolled newest bubble. */
+private const val BOTTOM_SLOP_PX = 48
 
 private val OtpGold = androidx.compose.ui.graphics.Color(0xFFE6C15A)
 

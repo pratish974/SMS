@@ -1,5 +1,9 @@
 package com.dns.sms.ui.conversation
 
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.Share
+import com.dns.sms.ui.AppMenuItem
+import com.dns.sms.ui.AppMenu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -17,14 +22,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.automirrored.outlined.Forward
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.NotificationAdd
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.LibraryAddCheck
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -32,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
@@ -46,7 +53,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -91,9 +100,9 @@ fun MessageSelectionBar(
             )
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options)) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                AppMenu(expanded = menu, onDismiss = { menu = false }) {
                     MessageSelection.menu(count).forEach { item ->
-                        DropdownMenuItem(text = { Text(stringResource(item.labelRes())) }, onClick = { menu = false; onMenu(item) })
+                        AppMenuItem(stringResource(item.labelRes()), item.icon(), onClick = { menu = false; onMenu(item) })
                     }
                 }
             }
@@ -109,6 +118,14 @@ private fun MenuItem.labelRes(): Int = when (this) {
     MenuItem.DETAILS -> R.string.view_message_details
 }
 
+private fun MenuItem.icon(): ImageVector = when (this) {
+    MenuItem.SHARE -> Icons.Outlined.Share
+    MenuItem.MOVE -> Icons.AutoMirrored.Outlined.DriveFileMove
+    MenuItem.ADD_REMINDER -> Icons.Outlined.NotificationAdd
+    MenuItem.FORWARD -> Icons.AutoMirrored.Outlined.Forward
+    MenuItem.DETAILS -> Icons.Outlined.Info
+}
+
 /** Icon button with a long-press label (reference shows "Select All" on hold). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -121,6 +138,37 @@ private fun BarAction(label: String, icon: ImageVector, onClick: () -> Unit) {
         IconButton(onClick = onClick) { Icon(icon, contentDescription = label) }
     }
 }
+
+/**
+ * Strip shown above a tapped message (reference 2026-12-12): Copy, Forward, Add reminder, Star,
+ * Select, Info. Each icon is a 48dp button with a long-press label.
+ */
+@Composable
+fun MessageActionStrip(
+    starred: Boolean,
+    onCopy: () -> Unit,
+    onForward: () -> Unit,
+    onReminder: () -> Unit,
+    onStar: () -> Unit,
+    onSelect: () -> Unit,
+    onInfo: () -> Unit,
+) {
+    Surface(color = ActionStripBg, contentColor = Color.White, shape = RoundedCornerShape(4.dp)) {
+        Row(Modifier.padding(horizontal = 4.dp)) {
+            BarAction(stringResource(R.string.copy_text), Icons.Outlined.ContentCopy, onCopy)
+            BarAction(stringResource(R.string.forward_sms), Icons.AutoMirrored.Outlined.Forward, onForward)
+            BarAction(stringResource(R.string.add_reminder), Icons.Outlined.NotificationAdd, onReminder)
+            BarAction(
+                stringResource(if (starred) R.string.unstar else R.string.star),
+                if (starred) Icons.Filled.Star else Icons.Outlined.StarOutline, onStar,
+            )
+            BarAction(stringResource(R.string.select_message), Icons.Outlined.LibraryAddCheck, onSelect)
+            BarAction(stringResource(R.string.view_message_details), Icons.Outlined.Info, onInfo)
+        }
+    }
+}
+
+private val ActionStripBg = Color(0xFF4A6078)
 
 /**
  * "Move N messages to": the other folders as radio buttons, plus "Move future SMS" which also

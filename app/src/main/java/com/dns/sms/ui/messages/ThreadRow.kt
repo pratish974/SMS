@@ -67,7 +67,8 @@ fun ThreadRow(
                 Text(
                     t.title, Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+                    // Medium, not Bold: on the black background bold white text glares; unread still stands out.
+                    fontWeight = if (bold) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (muted) Icon(
@@ -105,7 +106,7 @@ fun ThreadRow(
                 } else Text(
                     remember(t.snippet) { previewText(t.snippet) }, Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (bold) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (bold) MaterialTheme.colorScheme.onSurface.copy(alpha = UNREAD_PREVIEW_ALPHA) else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (bold) UnreadBadge(t.unread)
@@ -138,3 +139,6 @@ private val whitespace = Regex("""\s+""")
  * the single visible line look almost empty. Collapse all whitespace so every folder shows full text.
  */
 fun previewText(text: String): String = whitespace.replace(text, " ").trim()
+
+/** Unread preview: brighter than read ones, but softer than pure white on black. */
+private const val UNREAD_PREVIEW_ALPHA = 0.87f

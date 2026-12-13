@@ -2,6 +2,7 @@ package com.dns.sms.notify
 
 import android.Manifest
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -38,7 +39,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * One notification per conversation. Content is hidden on the lock screen (VISIBILITY_PRIVATE).
+ * One notification per conversation, all bundled under one app-level summary (like SMS Organizer):
+ * the shade shows "SMS • 3" with each conversation listed beneath it. Content is hidden on the lock
+ * screen (VISIBILITY_PRIVATE).
  * OTPs use their own channel with a "Copy code" action (Requirement.md section 4, OTP).
  */
 @Singleton
@@ -99,17 +102,18 @@ class MessageNotifier @Inject constructor(
             val sender = Person.Builder().setName(m.address?.let(contacts::displayName) ?: thread.title).build()
             style.addMessage(textOf(m), m.dateMillis, sender)
         }
-        // A long-lived conversation shortcut puts this in Android's "Conversations" section (priority,
-        // bubbles, per-conversation settings).
-        val shortcutId = shortcuts.publish(thread)
+        // The shortcut stays published (share sheet, launcher) but is deliberately not linked to the
+        // notification: linked, Android lifts each conversation out of the app's group into its own
+        // "Conversations" card, so they could not be bundled under one summary.
+        shortcuts.publish(thread)
         val n = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setStyle(style)
             // "5 new messages" in the header once there are more unread than the two shown.
             .setNumber(unread)
             .apply { if (unread > incoming.size) setSubText(ctx.resources.getQuantityString(R.plurals.new_messages_count, unread, unread)) }
-            .apply { shortcutId?.let { setShortcutId(it); setLocusId(androidx.core.content.LocusIdCompat(it)) } }
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setGroup(GROUP_KEY)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion(channel, R.string.new_message))
             .setContentIntent(openThreadIntent(thread.id))
@@ -149,6 +153,7 @@ class MessageNotifier @Inject constructor(
             .setCustomBigContentView(view)
             .extend(wear)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setGroup(GROUP_KEY)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion(CHANNEL_OTP, R.string.otp_received))
             .setContentIntent(openThreadIntent(thread.id))
@@ -193,6 +198,7 @@ class MessageNotifier @Inject constructor(
             .setCustomContentView(view)
             .setCustomHeadsUpContentView(view)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setGroup(GROUP_KEY)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion(channel, R.string.new_message))
             .setContentIntent(openThreadIntent(thread.id))
@@ -217,9 +223,61 @@ class MessageNotifier @Inject constructor(
     private fun post(threadId: Long, n: Notification) {
         try {
             manager.notify(TAG, threadId.toInt(), n)
+            updateSummary(posted = threadId.toInt() to n)
         } catch (_: SecurityException) {
             // Notification permission revoked between the check and here.
         }
+    }
+
+    /**
+     * The group's root entry: app name, total unread, and the newest conversations as lines.
+     * Silent (the children alert). Removed with the last child. [posted]/[removed] patch the active
+     * list, because Android posts asynchronously and may not report a just-posted change yet.
+     */
+    private fun updateSummary(posted: Pair<Int, Notification>? = null, removed: Int? = null) {
+        val active = runCatching { ctx.getSystemService(NotificationManager::class.java).activeNotifications }.getOrNull() ?: return
+        val children = active.filter { it.tag == TAG && it.notification.group == GROUP_KEY }
+            .associateTo(HashMap()) { it.id to it.notification }
+        removed?.let(children::remove)
+        posted?.let { (id, n) -> children[id] = n }
+        try {
+            if (children.isEmpty()) { manager.cancel(SUMMARY_TAG, SUMMARY_ID); return }
+            val newestFirst = children.values.sortedByDescending { it.`when` }
+            val total = children.values.sumOf { it.number.coerceAtLeast(1) }
+            val countText = ctx.resources.getQuantityString(R.plurals.new_messages_count, total, total)
+            val style = NotificationCompat.InboxStyle().setSummaryText(countText)
+            newestFirst.take(SUMMARY_LINES).forEach { style.addLine(summaryLine(it)) }
+            val channel = newestFirst.first().channelId ?: CHANNEL_MESSAGES
+            val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
+                PendingIntent.getActivity(ctx, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            }
+            val summary = NotificationCompat.Builder(ctx, channel)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(ctx.getString(R.string.app_name))
+                .setContentText(countText)
+                .setStyle(style)
+                .setNumber(total)
+                .setWhen(newestFirst.first().`when`)
+                .setGroup(GROUP_KEY)
+                .setGroupSummary(true)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicVersion(channel, R.string.new_message))
+                .setAutoCancel(true)
+                .apply { open?.let(::setContentIntent) }
+                .build()
+            manager.notify(SUMMARY_TAG, SUMMARY_ID, summary)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    /** "Sender: text" of a child's newest message (MessagingStyle), else its title and text. */
+    private fun summaryLine(n: Notification): CharSequence {
+        val last = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)?.messages?.lastOrNull()
+        val who = last?.person?.name ?: n.extras.getCharSequence(Notification.EXTRA_TITLE)
+        val what = last?.text ?: n.extras.getCharSequence(Notification.EXTRA_TEXT)
+        return listOfNotNull(who, what).joinToString(": ")
     }
 
     /** A dangerous link is not shown at all, so a half-awake tap or a smartwatch can't be tricked by it. */
@@ -247,7 +305,10 @@ class MessageNotifier @Inject constructor(
         R.drawable.ic_notification, ctx.getString(R.string.mark_read), actionIntent(NotificationActionReceiver.ACTION_MARK_READ, threadId, mutable = false),
     ).build()
 
-    fun cancel(threadId: Long) = manager.cancel(TAG, threadId.toInt())
+    fun cancel(threadId: Long) {
+        manager.cancel(TAG, threadId.toInt())
+        updateSummary(removed = threadId.toInt())
+    }
 
     fun openThreadIntent(threadId: Long): PendingIntent = PendingIntent.getActivity(
         ctx, threadId.toInt(),
@@ -277,6 +338,10 @@ class MessageNotifier @Inject constructor(
         const val CHANNEL_OTP = "otp"
         const val CHANNEL_REMINDERS = "reminders"
         private const val TAG = "thread"
+        private const val GROUP_KEY = "com.dns.sms.MESSAGES"
+        private const val SUMMARY_TAG = "summary"
+        private const val SUMMARY_ID = 0
+        private const val SUMMARY_LINES = 5
         private const val OTP_TIMEOUT_MS = 15 * 60 * 1000L
 
         /** Messages listed in an expanded conversation notification; the rest are only counted. */
