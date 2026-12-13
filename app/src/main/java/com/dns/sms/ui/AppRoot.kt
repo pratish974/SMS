@@ -1,5 +1,10 @@
 package com.dns.sms.ui
 
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,6 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -22,8 +30,6 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -81,7 +87,7 @@ enum class Folder(val label: String, val icon: ImageVector, val category: Catego
 }
 
 /** An overflow-menu entry for a tab. */
-data class MenuEntry(val label: String, val onClick: () -> Unit)
+data class MenuEntry(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 
 /** What a non-Messages tab contributes to the shell. */
 class TabSlot(
@@ -144,14 +150,14 @@ fun AppRoot(
 
     val menu: List<MenuEntry> = when (tab) {
         TopTab.MESSAGES -> listOf(
-            MenuEntry(stringResource(R.string.mark_all_read)) { listVm.markAllRead(folder) },
-            MenuEntry(stringResource(R.string.scheduled), onScheduled),
-            MenuEntry(stringResource(R.string.archived), onArchived),
-            MenuEntry(stringResource(R.string.blocked), onBlocked),
-            MenuEntry(stringResource(R.string.settings), onSettings),
+            MenuEntry(stringResource(R.string.mark_all_read), Icons.Outlined.DoneAll) { listVm.markAllRead(folder) },
+            MenuEntry(stringResource(R.string.scheduled), Icons.Outlined.Schedule, onScheduled),
+            MenuEntry(stringResource(R.string.archived), Icons.Outlined.Archive, onArchived),
+            MenuEntry(stringResource(R.string.blocked), Icons.Outlined.Block, onBlocked),
+            MenuEntry(stringResource(R.string.settings), Icons.Outlined.Settings, onSettings),
         )
-        TopTab.REMINDERS -> reminders.menu + MenuEntry(stringResource(R.string.settings), onSettings)
-        TopTab.FINANCE -> finance.menu + MenuEntry(stringResource(R.string.settings), onSettings)
+        TopTab.REMINDERS -> reminders.menu + MenuEntry(stringResource(R.string.settings), Icons.Outlined.Settings, onSettings)
+        TopTab.FINANCE -> finance.menu + MenuEntry(stringResource(R.string.settings), Icons.Outlined.Settings, onSettings)
     }
     val fab: (() -> Unit)? = when (tab) {
         // Without the SMS role nothing can be sent, so the pencil asks to become the default instead.
@@ -173,9 +179,9 @@ fun AppRoot(
                             IconButton(onClick = { menuOpen = true }) {
                                 Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
                             }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            AppMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
                                 menu.forEach { e ->
-                                    DropdownMenuItem(text = { Text(e.label) }, onClick = { menuOpen = false; e.onClick() })
+                                    AppMenuItem(e.label, e.icon, onClick = { menuOpen = false; e.onClick() })
                                 }
                             }
                         }
@@ -200,11 +206,15 @@ fun AppRoot(
     ) { padding ->
         val m = Modifier.padding(padding)
         when (tab) {
-            TopTab.MESSAGES -> Box(m.fillMaxSize().nestedScroll(barState.scrollConnection)) {
+            // Only the top padding here: the Scaffold's padding already holds the navigation bar, and the
+            // folder bar and FAB add it again themselves (it was counted twice, lifting them by a whole
+            // navigation bar, most visibly with 3-button navigation). The list scrolls on behind the bar.
+            TopTab.MESSAGES -> Box(Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize().nestedScroll(barState.scrollConnection)) {
+                val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 ConversationListScreen(
                     folder, listVm, onOpenThread, Modifier.fillMaxSize(),
                     onSwipeFolder = { delta -> folderIndex = (folderIndex + delta).coerceIn(0, Folder.entries.lastIndex) },
-                    bottomInset = if (selecting) 0.dp else FolderBarState.ContentInset,
+                    bottomInset = navInset + if (selecting) 0.dp else FolderBarState.ContentInset,
                 )
                 if (!selecting) {
                     val transactionsUnread = folderState?.byCategory?.get(Category.TRANSACTIONS)?.any { it.unread > 0 } == true

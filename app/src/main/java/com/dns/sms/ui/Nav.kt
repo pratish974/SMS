@@ -1,5 +1,10 @@
 package com.dns.sms.ui
 
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.NotificationAdd
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.Icons
 import android.Manifest
 import android.net.Uri
 import android.os.Build
@@ -187,16 +192,16 @@ fun AppNav(gate: DefaultSmsGate, prefs: AppPrefs, contacts: ContactNames, settin
                             )
                         },
                         menu = listOf(
-                            MenuEntry(res.getString(R.string.refresh_cards)) { SmsScanWorker.enqueue(ctx, full = true) },
-                            MenuEntry(res.getString(R.string.add_reminder)) { nav.navigate(ADD_REMINDER) },
-                            MenuEntry(res.getString(R.string.show_past_reminders)) { nav.navigate(PAST_REMINDERS) },
-                            MenuEntry(res.getString(R.string.show_past_orders)) { nav.navigate(PAST_ORDERS) },
+                            MenuEntry(res.getString(R.string.refresh_cards), Icons.Outlined.Refresh) { SmsScanWorker.enqueue(ctx, full = true) },
+                            MenuEntry(res.getString(R.string.add_reminder), Icons.Outlined.NotificationAdd) { nav.navigate(ADD_REMINDER) },
+                            MenuEntry(res.getString(R.string.show_past_reminders), Icons.Outlined.History) { nav.navigate(PAST_REMINDERS) },
+                            MenuEntry(res.getString(R.string.show_past_orders), Icons.Outlined.Inventory2) { nav.navigate(PAST_ORDERS) },
                         ),
                         onFab = { nav.navigate(ADD_REMINDER) },
                     ),
                     finance = TabSlot(
                         content = { m -> FinanceScreen(onOpenAccount = { a -> nav.navigate(accountRoute(a.bank, a.masks.joinToString(","))) }, modifier = m) },
-                        menu = listOf(MenuEntry(res.getString(R.string.refresh_cards)) { SmsScanWorker.enqueue(ctx, full = true) }),
+                        menu = listOf(MenuEntry(res.getString(R.string.refresh_cards), Icons.Outlined.Refresh) { SmsScanWorker.enqueue(ctx, full = true) }),
                     ),
                 )
             }
