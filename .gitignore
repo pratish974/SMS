@@ -1,0 +1,72 @@
+# ---- AI assistant / personal working files (kept on disk, not in git) ----
+# Includes .claude/Requirement.md and .claude/screens/ reference screenshots.
+.claude/*
+# ...except project skills' SKILL.md files, which are shared in git.
+!.claude/skills/
+.claude/skills/**
+!.claude/skills/**/
+!.claude/skills/**/SKILL.md
+CLAUDE.md
+CLAUDE.local.md
+
+# ---- IDE (IntelliJ / Android Studio): personal, machine-specific settings ----
+.idea
+*.iml
+*.ipr
+*.iws
+.vscode/
+.fleet/
+
+# ---- Gradle and Kotlin ----
+.gradle/
+.kotlin/
+build/
+/captures
+.externalNativeBuild
+.cxx
+
+# ---- Local configuration and secrets (never commit) ----
+local.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+signing.properties
+google-services.json
+.env
+.env.*
+
+# ---- Android build outputs ----
+*.apk
+*.aab
+*.ap_
+*.dex
+output-metadata.json
+
+# ---- Java / JVM ----
+*.class
+hs_err_pid*
+replay_pid*
+
+# Java package archives
+*.jar
+# ...except the Gradle wrapper, which a clean checkout needs to run ./gradlew (BUG-8).
+!gradle/wrapper/gradle-wrapper.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# ---- Logs, profiling, OS files ----
+*.log
+*.hprof
+*.trace
+.DS_Store
+Thumbs.db
+
+# ---- Misc ----
+*.ctxt
+.mtj.tmp/
