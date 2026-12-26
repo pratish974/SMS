@@ -75,7 +75,7 @@ jobs:
           test -s osv/gradle.lockfile
 
       - name: OSV-Scanner
-        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        uses: google/osv-scanner-action/osv-scanner-action@b063649de1d90608953d3544d68935524358a428 # v2.8.1
         # Fails pull requests on a known vulnerability in shipped code; reports only on pushes/schedule.
         continue-on-error: ${{ github.event_name != 'pull_request' }}
         with:
