@@ -1,7 +1,7 @@
 <resources>
-    <!-- Dark only. Compose draws the UI; this just keeps the window black at launch. -->
-    <style name="Theme.SMS" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/black</item>
+    <!-- Compose draws the UI; this just keeps the window the theme colour at launch (values-night/ is dark). -->
+    <style name="Theme.SMS" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

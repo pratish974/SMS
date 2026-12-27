@@ -16,6 +16,12 @@ class OtpDetectorTest {
         assertEquals("908172", otp("Use 908172 as one time password for txn of Rs 2,463.00 on card XX4392"))
     }
 
+    @Test fun appCodesWithoutOtpKeyword() {
+        assertEquals("573032", otp("<#>Your Tinder code is 573032 dwEzWOx6XSV"))
+        assertEquals("346950", otp("<#> 346950 is your Instagram code. Don't share it."))
+        assertNull(otp("Your discount code is 123456 for 10% off"))
+    }
+
     @Test fun ignoresAmountsCardsAndDates() {
         assertEquals("7788", otp("Rs 1234 will be debited. OTP 7788 for confirmation."))
         assertEquals("390127", otp("OTP for INR 4500.00 is 390127. Card ending 9876."))

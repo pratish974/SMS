@@ -90,10 +90,11 @@ fun ThreadRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (draft != null) {
                     val label = stringResource(R.string.draft_label)
+                    val draftRed = com.dns.sms.ui.theme.LocalSmsColors.current.bad
                     Text(
-                        remember(draft, label) {
+                        remember(draft, label, draftRed) {
                             androidx.compose.ui.text.buildAnnotatedString {
-                                pushStyle(androidx.compose.ui.text.SpanStyle(color = DraftRed, fontWeight = FontWeight.SemiBold))
+                                pushStyle(androidx.compose.ui.text.SpanStyle(color = draftRed, fontWeight = FontWeight.SemiBold))
                                 append(label); append(" ")
                                 pop()
                                 append(previewText(draft))
@@ -131,7 +132,6 @@ fun UnreadBadge(count: Int) {
     }
 }
 
-private val DraftRed = androidx.compose.ui.graphics.Color(0xFFE57373)
 
 private val whitespace = Regex("""\s+""")
 

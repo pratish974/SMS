@@ -47,7 +47,7 @@ class TrainTicketParserTest {
         val wl = ReminderParser.parse("IRCTCI", "PNR:1234567890,TRN:12127,DOJ:05-12-26,3A,CSMT-PUNE,DP:06:40,Boarding at CSMT only, A KUMAR,WL 12, Fare:900", received, ist)!!
         assertEquals("WL 12", wl.seat)
         val two = ReminderParser.parse("IRCTCI", "PNR:1234567891,TRN:12127,DOJ:05-12-26,3A,CSMT-PUNE,DP:06:40,Boarding at CSMT only, A KUMAR+1,B2 33,B2 34, Fare:1800", received, ist)!!
-        assertEquals("B2 33 +1", two.seat)
+        assertEquals("B2 33, B2 34", two.seat)
     }
 
     @Test fun cancellationAndPast() {

@@ -268,6 +268,10 @@
     <string name="launch_folder">Default message folder on launch</string>
     <string name="last_received">Last received</string>
     <string name="last_opened">Last opened</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
     <string name="font_size">Font size</string>
     <string name="small">Small</string>
     <string name="normal">Normal</string>

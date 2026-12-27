@@ -146,6 +146,7 @@ fun GeneralSettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewMo
     val signature by s.signature.flow.collectAsStateWithLifecycle()
     val launch by s.launchFolder.flow.collectAsStateWithLifecycle()
     val font by s.fontScale.flow.collectAsStateWithLifecycle()
+    val theme by s.themeMode.flow.collectAsStateWithLifecycle()
     val use24 by s.use24h.flow.collectAsStateWithLifecycle()
     val follow by s.use24hFollowSystem.flow.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf("") }
@@ -153,6 +154,7 @@ fun GeneralSettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewMo
     SettingsScaffold(stringResource(R.string.general), onBack) {
         SettingRow(stringResource(R.string.signature), signature.ifBlank { stringResource(R.string.signature_hint) }) { dialog = "sig" }
         SettingRow(stringResource(R.string.launch_folder), launchLabel(launch)) { dialog = "launch" }
+        SettingRow(stringResource(R.string.theme), themeLabel(theme)) { dialog = "theme" }
         SettingRow(stringResource(R.string.font_size), fontLabel(font)) { dialog = "font" }
         SwitchRow(stringResource(R.string.use_24h), effective24, subtitle = if (effective24) "13:00" else "1:00 PM") {
             s.use24hFollowSystem.value = false
@@ -162,6 +164,7 @@ fun GeneralSettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewMo
     when (dialog) {
         "sig" -> TextDialog(stringResource(R.string.signature), signature, stringResource(R.string.signature_hint), { s.signature.value = it }, { dialog = "" }, maxLength = 100)
         "launch" -> ChoiceDialog(stringResource(R.string.launch_folder), LaunchFolder.entries, launch, { launchLabel(it) }, { s.launchFolder.value = it; dialog = "" }, { dialog = "" })
+        "theme" -> ChoiceDialog(stringResource(R.string.theme), ThemeMode.entries, theme, { themeLabel(it) }, { s.themeMode.value = it; dialog = "" }, { dialog = "" })
         "font" -> ChoiceDialog(stringResource(R.string.font_size), FontScale.entries, font, { fontLabel(it) }, { s.fontScale.value = it; dialog = "" }, { dialog = "" })
     }
 }
@@ -176,6 +179,9 @@ private fun launchLabel(l: LaunchFolder) = stringResource(
         LaunchFolder.PROMOTIONS -> R.string.folder_promotions
     },
 )
+
+@Composable
+private fun themeLabel(t: ThemeMode) = stringResource(when (t) { ThemeMode.SYSTEM -> R.string.theme_system; ThemeMode.LIGHT -> R.string.theme_light; ThemeMode.DARK -> R.string.theme_dark })
 
 @Composable
 private fun fontLabel(f: FontScale) = stringResource(when (f) { FontScale.SMALL -> R.string.small; FontScale.NORMAL -> R.string.normal; FontScale.LARGE -> R.string.large })

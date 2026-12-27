@@ -55,8 +55,9 @@ object RuleClassifier {
         // alone don't file it next to real bank alerts (SECURITY_AUDIT M-3). Short codes and genuine
         // OTPs from long codes still count, but not "A/c debited… share OTP 4829 with our agent".
         val personalNumber = numeric && address.count { it.isDigit() } >= 10
-        if (transactionalKeywords.containsMatchIn(text)) {
-            val bankLike = !personalNumber || (OtpDetector.isOtp(text) && !moneyKeywords.containsMatchIn(text))
+        val otp = OtpDetector.isOtp(text)
+        if (otp || transactionalKeywords.containsMatchIn(text)) {
+            val bankLike = !personalNumber || (otp && !moneyKeywords.containsMatchIn(text))
             // Decided here (not left to the learned model, which could still guess Transactions).
             return Decision(if (bankLike) Category.TRANSACTIONS else Category.PERSONAL, false)
         }

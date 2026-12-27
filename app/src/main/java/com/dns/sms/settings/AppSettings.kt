@@ -12,6 +12,7 @@ import javax.inject.Singleton
 
 /** LAST_OPENED: the folder you were in last time (no jump once the list loads). */
 enum class LaunchFolder { LAST_OPENED, LAST_RECEIVED, PERSONAL, TRANSACTIONS, PROMOTIONS }
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class FontScale(val factor: Float) { SMALL(0.9f), NORMAL(1f), LARGE(1.15f) }
 enum class SwipeAction { DELETE, MARK_READ, ARCHIVE, NONE }
 enum class AutoBackup { MANUAL, DAILY, WEEKLY, MONTHLY }
@@ -51,6 +52,7 @@ class AppSettings @Inject constructor(@ApplicationContext ctx: Context) {
     val signature = string("signature")
     val launchFolder = enum("launch_folder", LaunchFolder.LAST_OPENED)
     val fontScale = enum("font_scale", FontScale.NORMAL)
+    val themeMode = enum("theme_mode", ThemeMode.SYSTEM)
     /** null-like "follow system" is represented by [use24hFollowSystem]. */
     val use24h = bool("use_24h", false)
     val use24hFollowSystem = bool("use_24h_follow_system", true)
