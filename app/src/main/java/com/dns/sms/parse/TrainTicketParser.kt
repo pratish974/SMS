@@ -54,9 +54,10 @@ internal object TrainTicketParser {
             if (h in 0..23 && min in 0..59) LocalTime.of(h, min) else null
         }
         val (from, to) = stations(body)
-        val seats = seat.findAll(body).map { "${it.groupValues[1]} ${it.groupValues[2]}" }.toList()
+        val seats = seat.findAll(body).map { "${it.groupValues[1]} ${it.groupValues[2]}" }.distinct().toList()
         val seatText = when {
-            seats.isNotEmpty() -> seats.first() + if (seats.size > 1) " +${seats.size - 1}" else ""
+            // Every booked berth as written in the SMS ("S1 6, S1 5"), not a "+1" that hides which seats.
+            seats.isNotEmpty() -> seats.joinToString(", ")
             else -> waiting.find(body)?.let { "${it.groupValues[1]} ${it.groupValues[2]}" }
         }
         val at = date.date.atTime(time ?: ReminderTiming.DATE_ONLY_TIME).atZone(ref.zone)

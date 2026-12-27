@@ -44,6 +44,11 @@ class RuleClassifierTest {
         assertEquals(TRANSACTIONS, classify("98000", "UPI txn ref 1234 successful"))
     }
 
+    @Test fun appLoginCodesFromShortNumbersAreTransactions() {
+        assertEquals(Category.TRANSACTIONS, classify("59039149", "<#>Your Tinder code is 573032 dwEzWOx6XSV"))
+        assertEquals(Category.TRANSACTIONS, classify("59039200", "<#> 346950 is your Instagram code. Don't share it."))
+    }
+
     @Test fun promotionalKeywords() {
         assertEquals(PROMOTIONS, classify("SHOPCO", "Flat 50% off this weekend"))
         assertEquals(PROMOTIONS, classify("SHOPCO", "Big SALE starts now. T&C apply"))

@@ -23,7 +23,7 @@ import com.dns.sms.security.UrlRisk
 import com.dns.sms.ui.messages.ConfirmDialog
 
 /** Amber for suspicious links (red is reserved for dangerous ones). */
-val SuspiciousAmber = Color(0xFFFFB300)
+val SuspiciousAmber: Color @androidx.compose.runtime.Composable get() = com.dns.sms.ui.theme.LocalSmsColors.current.amber
 
 fun UrlRisk.Level.titleRes(): Int = when (this) {
     UrlRisk.Level.SAFE -> R.string.risk_title_safe

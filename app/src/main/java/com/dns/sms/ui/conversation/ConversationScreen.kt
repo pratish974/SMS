@@ -504,7 +504,7 @@ private fun Bubble(
     ) {
         actions?.let { Box(Modifier.padding(bottom = 4.dp)) { it() } }
         Surface(
-            color = if (selected) SelectedBubble else if (out) BubbleOut else BubbleIn,
+            color = if (selected) com.dns.sms.ui.theme.LocalSmsColors.current.selectedBubble else if (out) BubbleOut else BubbleIn,
             contentColor = MaterialTheme.colorScheme.onSurface,
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier.widthIn(max = 300.dp)
@@ -567,7 +567,6 @@ private fun SelectedCheck(modifier: Modifier = Modifier) {
     }
 }
 
-private val SelectedBubble = androidx.compose.ui.graphics.Color(0xFF4A6078)
 private val SelectedCheckBg = androidx.compose.ui.graphics.Color(0xFF7D8B99)
 
 /** Under every sent message: "Sending…", "✓ Sent", "✓✓ Delivered: 09 Nov 26 at 19:43", or "Failed" + Retry. */
@@ -752,26 +751,27 @@ private fun ReminderSuggestion(at: Long, onSet: () -> Unit, onClose: () -> Unit)
 /** Scroll offset (px) still counted as "at the bottom": a partly scrolled newest bubble. */
 private const val BOTTOM_SLOP_PX = 48
 
-private val OtpGold = androidx.compose.ui.graphics.Color(0xFFE6C15A)
 
 /** Message text with the OTP code underlined in gold and links underlined; tapping a link asks first. */
 @Composable
 private fun MessageText(body: String, otp: String?, risks: Map<String, UrlRisk.Assessment>, onLayout: (TextLayoutResult) -> Unit = {}, onLink: (String) -> Unit) {
     val linkColor = MaterialTheme.colorScheme.primary
     val errorColor = MaterialTheme.colorScheme.error
-    val text = remember(body, otp, risks) {
+    val otpGold = com.dns.sms.ui.theme.LocalSmsColors.current.gold
+    val amber = SuspiciousAmber
+    val text = remember(body, otp, risks, otpGold, amber, linkColor, errorColor) {
         buildAnnotatedString {
             append(UrlRisk.displaySafe(body))
             otp?.let { code ->
                 val i = body.indexOf(code)
-                if (i >= 0) addStyle(SpanStyle(color = OtpGold, textDecoration = TextDecoration.Underline, fontWeight = FontWeight.SemiBold), i, i + code.length)
+                if (i >= 0) addStyle(SpanStyle(color = otpGold, textDecoration = TextDecoration.Underline, fontWeight = FontWeight.SemiBold), i, i + code.length)
             }
             LinkFinder.find(body).forEach { r ->
                 val url = LinkFinder.toUrl(body.substring(r))
                 // Dangerous links lose the "link" look (red, no underline) but stay tappable: the dialog explains why.
                 val style = when (risks[url]?.level) {
                     UrlRisk.Level.DANGEROUS -> SpanStyle(color = errorColor)
-                    UrlRisk.Level.SUSPICIOUS -> SpanStyle(color = SuspiciousAmber, textDecoration = TextDecoration.Underline)
+                    UrlRisk.Level.SUSPICIOUS -> SpanStyle(color = amber, textDecoration = TextDecoration.Underline)
                     else -> SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)
                 }
                 addLink(

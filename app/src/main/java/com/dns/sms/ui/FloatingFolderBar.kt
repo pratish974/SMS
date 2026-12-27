@@ -67,11 +67,16 @@ class FolderBarState {
 @Composable
 fun rememberFolderBarState() = remember { FolderBarState() }
 
-private val GlassTop = Color(0xF72E2F34)
-private val GlassBottom = Color(0xFA1B1C20)
-private val GlassEdgeTop = Color(0x55FFFFFF)
-private val GlassEdgeBottom = Color(0x0FFFFFFF)
-private val SelectedPill = Color(0xFF111215)
+private val GlassTopDark = Color(0xF72E2F34)
+private val GlassBottomDark = Color(0xFA1B1C20)
+private val GlassEdgeTopDark = Color(0x55FFFFFF)
+private val GlassEdgeBottomDark = Color(0x0FFFFFFF)
+private val SelectedPillDark = Color(0xFF111215)
+private val GlassTopLight = Color(0xFAFFFFFF)
+private val GlassBottomLight = Color(0xFAEEF1F6)
+private val GlassEdgeTopLight = Color(0x26000000)
+private val GlassEdgeBottomLight = Color(0x0A000000)
+private val SelectedPillLight = Color(0xFFD6E4FB)
 
 @Composable
 fun FloatingFolderBar(
@@ -91,15 +96,21 @@ fun FloatingFolderBar(
         spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow * 2.5f),
         label = "indicator"
     )
+    val dark = com.dns.sms.ui.theme.LocalSmsColors.current.dark
+    val glassTop = if (dark) GlassTopDark else GlassTopLight
+    val glassBottom = if (dark) GlassBottomDark else GlassBottomLight
+    val edgeTop = if (dark) GlassEdgeTopDark else GlassEdgeTopLight
+    val edgeBottom = if (dark) GlassEdgeBottomDark else GlassEdgeBottomLight
+    val pill = if (dark) SelectedPillDark else SelectedPillLight
     val shape = RoundedCornerShape(50)
     val count = Folder.entries.size
 
     Box(
         modifier
             .zIndex(2f)
-            .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .background(Brush.verticalGradient(listOf(GlassTop, GlassBottom)), shape)
-            .border(1.dp, Brush.verticalGradient(listOf(GlassEdgeTop, GlassEdgeBottom)), shape)
+            .shadow(18.dp, shape, ambientColor = Color.Black.copy(alpha = if (dark) 1f else 0.35f), spotColor = Color.Black.copy(alpha = if (dark) 1f else 0.35f))
+            .background(Brush.verticalGradient(listOf(glassTop, glassBottom)), shape)
+            .border(1.dp, Brush.verticalGradient(listOf(edgeTop, edgeBottom)), shape)
             .padding(6.dp)
             .width(itemWidth * count)
             .height(barHeight - 12.dp),
@@ -107,8 +118,8 @@ fun FloatingFolderBar(
         // Sliding selection pill.
         Box(
             Modifier.offset { androidx.compose.ui.unit.IntOffset(indicatorX.roundToPx(), 0) }.width(itemWidth).fillMaxHeight()
-                .background(SelectedPill, shape)
-                .border(1.dp, Brush.verticalGradient(listOf(Color(0x26FFFFFF), Color.Transparent)), shape),
+                .background(pill, shape)
+                .border(1.dp, Brush.verticalGradient(listOf(if (dark) Color(0x26FFFFFF) else Color(0x14000000), Color.Transparent)), shape),
         )
         Row(Modifier.fillMaxHeight().selectableGroup()) {
             Folder.entries.forEachIndexed { i, f ->

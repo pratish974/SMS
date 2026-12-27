@@ -25,6 +25,7 @@ import com.dns.sms.ui.Format
 import com.dns.sms.ui.NavRequest
 import com.dns.sms.ui.finance.FinanceLock
 import com.dns.sms.ui.theme.SmsTheme
+import com.dns.sms.ui.theme.isDarkTheme
 import com.dns.sms.work.SmsScanWorker
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.channels.Channel
@@ -57,18 +58,25 @@ class MainActivity : ComponentActivity() {
             kotlinx.coroutines.withTimeoutOrNull(1.seconds) { folders.get().observe().first() }
             ready = true
         }
-        // Dark-only app: light icons on transparent bars. With 3-button navigation Android otherwise
-        // paints a light, translucent scrim behind the buttons (following the phone's light theme);
-        // now the app shows through like with gesture navigation, and the buttons stay white.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-        )
         window.isNavigationBarContrastEnforced = false
         // Recents thumbnail never shows message text; screenshots stay allowed (Finance uses FLAG_SECURE).
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         setContent {
             val fontScale by settings.fontScale.flow.collectAsState()
+            val themeMode by settings.themeMode.flow.collectAsState()
+            val dark = isDarkTheme(themeMode)
+            // Transparent bars with icons that contrast the theme. With 3-button navigation Android would
+            // otherwise paint a translucent scrim behind the buttons; now the app shows through.
+            androidx.compose.runtime.DisposableEffect(dark) {
+                val bars = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                window.isNavigationBarContrastEnforced = false
+                // Behind the first frame and during rotation: no black (or white) flash.
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(
+                    if (dark) android.graphics.Color.BLACK else 0xFFF7F8FA.toInt()))
+                onDispose { }
+            }
             val use24h by settings.use24h.flow.collectAsState()
             val follow by settings.use24hFollowSystem.flow.collectAsState()
             Format.force24h = if (follow) null else use24h
@@ -77,7 +85,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalDensity provides Density(base.density, base.fontScale * fontScale.factor),
             ) {
-                SmsTheme {
+                SmsTheme(darkTheme = dark) {
                     // Screens read Format.force24h when they compose, so a changed setting shows up on the
                     // next screen. (Keying AppNav on it would rebuild navigation and drop the back stack.)
                     AppNav(gate, prefs, contacts, settings, navRequests.receiveAsFlow())

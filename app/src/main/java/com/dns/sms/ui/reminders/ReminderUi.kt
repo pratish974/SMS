@@ -217,7 +217,7 @@ private fun TravelCard(r: Reminder, onClick: (() -> Unit)?, onDismiss: (() -> Un
                         LabelValue(
                             seatLabel, seat, Modifier, Alignment.End, bold = waiting || confirmed,
                             valueColor = when {
-                                waiting -> SeatWaiting; confirmed -> SeatConfirmed; else -> Color.Unspecified
+                                waiting -> com.dns.sms.ui.theme.LocalSmsColors.current.bad; confirmed -> com.dns.sms.ui.theme.LocalSmsColors.current.good; else -> Color.Unspecified
                             },
                         )
                     }
@@ -756,8 +756,6 @@ private fun LabelValue(
 }
 
 /** Seat status colours like the reference: waiting list / RAC in soft red, confirmed seats in green. */
-private val SeatWaiting = Color(0xFFE57373)
-private val SeatConfirmed = Color(0xFF4CAF50)
 
 /** Copies a booking reference (PNR); Android 13+ shows its own "copied" preview, older versions a toast. */
 private fun copyRef(ctx: android.content.Context, label: String, value: String) {

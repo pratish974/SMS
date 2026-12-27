@@ -37,11 +37,11 @@ import com.dns.sms.ui.messages.SelectionBar
 import com.dns.sms.ui.theme.Cards
 import kotlin.time.Duration.Companion.milliseconds
 
-enum class TopTab(val label: String, val icon: ImageVector, val badgeTint: Color) {
+enum class TopTab(val label: String, val icon: ImageVector, val badgeTint: Color, val lightTint: Color) {
     // Header card (reference design 2026-11-22): each tab has its own accent for the icon tile.
-    MESSAGES("Messages", Icons.Outlined.Forum, Color(0xFF8AA4F8)),
-    REMINDERS("Reminders", Icons.Outlined.NotificationsActive, Color(0xFFB39DFA)),
-    FINANCE("Finance", Icons.Outlined.AccountBalanceWallet, Color(0xFF7DDBA8)),
+    MESSAGES("Messages", Icons.Outlined.Forum, Color(0xFF8AA4F8), Color(0xFF3B5BD9)),
+    REMINDERS("Reminders", Icons.Outlined.NotificationsActive, Color(0xFFB39DFA), Color(0xFF6A4BC4)),
+    FINANCE("Finance", Icons.Outlined.AccountBalanceWallet, Color(0xFF7DDBA8), Color(0xFF16804D)),
 }
 
 /** Bottom folders. Starred is a flag, not a [Category], so it has none. */
@@ -251,8 +251,6 @@ private fun ShownWhen(shown: Boolean, content: @Composable () -> Unit) {
 }
 
 /** Icon-over-label tabs; the selected icon sits in a round light badge, with an underline. */
-private val HeaderCardColor = Color(0xFF13161E)
-private val HeaderMuted = Color(0xFF9AA0AC)
 
 /**
  * Top header (reference design 2026-11-22): a rounded card with the current tab's name and actions,
@@ -269,7 +267,7 @@ private fun HeaderCard(
     // Full-width bar right under the status bar; title size and even tab spacing follow the
     // reference screen, the coloured icon tiles are ours.
     Column(
-        Modifier.fillMaxWidth().background(HeaderCardColor)
+        Modifier.fillMaxWidth().background(com.dns.sms.ui.theme.LocalSmsColors.current.headerBar)
             .then(if (title != null) Modifier.statusBarsPadding() else Modifier),
     ) {
         if (title != null) Row(
@@ -278,7 +276,7 @@ private fun HeaderCard(
         ) {
             Text(
                 title, Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White,
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
             )
             actions()
         }
@@ -291,6 +289,7 @@ private fun HeaderCard(
 
 @Composable
 private fun HeaderTab(t: TopTab, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val tint = if (com.dns.sms.ui.theme.LocalSmsColors.current.dark) t.badgeTint else t.lightTint
     Column(
         modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(top = 4.dp),
@@ -298,23 +297,23 @@ private fun HeaderTab(t: TopTab, selected: Boolean, modifier: Modifier, onClick:
     ) {
         Box(
             Modifier.size(36.dp).background(
-                t.badgeTint.copy(alpha = if (selected) 0.30f else 0.12f),
+                tint.copy(alpha = if (selected) 0.30f else 0.12f),
                 androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
             ),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(t.icon, contentDescription = null, tint = t.badgeTint, modifier = Modifier.size(20.dp))
+            Icon(t.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         }
         Text(
             t.label,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) Color.White else HeaderMuted,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else com.dns.sms.ui.theme.LocalSmsColors.current.headerMuted,
             modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
         )
         Box(
             Modifier.size(width = 48.dp, height = 3.dp)
-                .background(if (selected) t.badgeTint else Color.Transparent, CircleShape),
+                .background(if (selected) tint else Color.Transparent, CircleShape),
         )
     }
 }
